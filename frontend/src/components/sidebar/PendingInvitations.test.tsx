@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axios from 'axios';
+import type { ReactElement } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -64,9 +65,9 @@ describe('PendingInvitations (workspace rail)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Workspace invitations (2)' }));
     const dialog = screen.getByRole('dialog', { name: 'Workspace invitations' });
     expect(within(dialog).getByText('Apollo')).toBeInTheDocument();
-    expect(within(dialog).getByText(/Invited by Lena Lead/)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('Lena Lead invited you to join Apollo.');
     expect(within(dialog).getByText('Zeus')).toBeInTheDocument();
-    expect(within(dialog).getByText(/Invited by omar/)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('omar invited you to join Zeus.');
   });
 
   it('Accept joins that workspace, refreshes the workspace list and opens it', async () => {
@@ -92,6 +93,22 @@ describe('PendingInvitations (workspace rail)', () => {
     expect(where()).toBe('/w0/home');
   });
 
+  it('reports how many are waiting, for the Activity badge, and keeps it current', async () => {
+    const setPendingInvitationCount = vi.fn();
+    api.post.mockResolvedValue({ data: { id: 'i2', state: 'declined' } });
+    render(
+      <WorkspaceContext.Provider value={{ socket, setPendingInvitationCount } as unknown as WorkspaceContextValue}>
+        <MemoryRouter>
+          <PendingInvitations />
+        </MemoryRouter>
+      </WorkspaceContext.Provider>
+    );
+    await waitFor(() => expect(setPendingInvitationCount).toHaveBeenLastCalledWith(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace invitations (2)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Decline invitation to Zeus' }));
+    await waitFor(() => expect(setPendingInvitationCount).toHaveBeenLastCalledWith(1));
+  });
+
   it('shows the server reason when an invitation can no longer be accepted, and refreshes the list', async () => {
     api.post.mockRejectedValue({ response: { status: 400, data: { error: 'This invitation has been revoked.' } } });
     renderRail();
@@ -109,5 +126,24 @@ describe('PendingInvitations (workspace rail)', () => {
     api.get.mockResolvedValue({ data: [APOLLO] });
     handlers['invitations:changed']({ workspaceId: 'w1' });
     expect(await screen.findByRole('button', { name: 'Workspace invitations (1)' })).toBeInTheDocument();
+  });
+
+  it('a new invitation arriving live shows "<inviter> invited you to join <workspace>." with a View that opens the list; none at load', async () => {
+    api.get.mockResolvedValueOnce({ data: [ZEUS] });
+    renderRail();
+    await screen.findByRole('button', { name: 'Workspace invitations (1)' });
+    expect(toast.info).not.toHaveBeenCalled(); // already there when the app opened
+
+    api.get.mockResolvedValue({ data: [APOLLO, ZEUS] });
+    handlers['invitations:changed']({ workspaceId: 'w1' });
+    await waitFor(() => expect(toast.info).toHaveBeenCalledTimes(1));
+    const [content, options] = vi.mocked(toast.info).mock.calls[0] as unknown as [(props: { closeToast?: () => void }) => ReactElement, { toastId: string }];
+    expect(options).toMatchObject({ toastId: 'workspace-invitation-i1' });
+    const closeToast = vi.fn();
+    render(content({ closeToast }));
+    expect(screen.getByText(/Lena Lead invited you to join/).textContent).toBe('Lena Lead invited you to join Apollo.');
+    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    expect(closeToast).toHaveBeenCalled();
+    expect(await screen.findByRole('dialog', { name: 'Workspace invitations' })).toHaveTextContent('Lena Lead invited you to join Apollo.');
   });
 });

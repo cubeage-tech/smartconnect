@@ -84,6 +84,26 @@ export const inviteByEmail = async (workspaceId: string, email: string): Promise
 /** GET /api/invitations/received — the signed-in account's pending workspace invitations. */
 export const listReceivedInvitations = () => http.get<ReceivedInvitation[]>('/api/invitations/received');
 
+/** The state a workspace-invitation notification shows ('unavailable': pending, but accepting would no longer succeed). */
+export type InvitationNotificationState = 'pending' | 'accepted' | 'declined' | 'revoked' | 'expired' | 'unavailable';
+
+/**
+ * A workspace invitation as a notification-centre entry (Activity → Invitations):
+ * the invitation itself, in its current state, so it survives reloads and new
+ * sessions and never shows a stale "pending". Never carries a token or a login.
+ */
+export interface InvitationNotification extends ReceivedInvitation {
+  type: 'workspace_invitation';
+  state: InvitationNotificationState;
+  /** True exactly while Accept / Decline would succeed. */
+  actionable: boolean;
+  /** Already a member of that workspace (e.g. after accepting). */
+  isMember: boolean;
+}
+
+/** GET /api/invitations/received?all=1 — every workspace invitation of this account, newest first. */
+export const listInvitationNotifications = () => http.get<InvitationNotification[]>('/api/invitations/received', { all: '1' });
+
 /** Accept: joins exactly that workspace as a member; every other membership stays. */
 export const acceptReceivedInvitation = (invitationId: string) =>
   http.post<{ workspaceId: string; generalChannelId: string }>(`/api/invitations/received/${seg(invitationId)}/accept`);

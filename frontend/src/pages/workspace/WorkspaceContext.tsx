@@ -30,6 +30,10 @@ export interface WorkspaceContextValue {
   // Activity feed keeps it in sync as items are read.
   activityUnread?: number;
   setActivityUnread?: (count: number) => void;
+  // Workspace invitations waiting for this account's answer (reported by the
+  // rail's list, which keeps it live); counted in the Activity badge too, since
+  // Activity → Invitations is where they are answered.
+  setPendingInvitationCount?: (count: number) => void;
   clearUnread: (channelId: string) => void;
   // Advance the read position on the server (monotonic); defaults to latest.
   markChannelRead: (channelId: string, messageId?: string) => void;

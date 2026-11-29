@@ -11,7 +11,8 @@ vi.mock('react-toastify', () => ({ toast: { success: vi.fn(), error: vi.fn(), in
 const auth = { user: { id: 'me', username: 'mia' } };
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
 let socket = new FakeSocket();
-vi.mock('../../pages/workspace/WorkspaceContext', () => ({
+vi.mock('../../pages/workspace/WorkspaceContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../pages/workspace/WorkspaceContext')>()),
   useWorkspace: () => ({ workspaceId: 'ws-cur', socket, hasActiveCall: false, endActiveCall: vi.fn() }),
 }));
 

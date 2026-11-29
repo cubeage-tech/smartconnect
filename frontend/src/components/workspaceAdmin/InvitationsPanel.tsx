@@ -1,7 +1,9 @@
 import { Link2, Mail, Send, Unlink } from 'lucide-react';
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useContext, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import { useApiQuery } from '../../hooks/useApiQuery';
+import { useSocketEvent } from '../../hooks/useSocketEvent';
+import { WorkspaceContext } from '../../pages/workspace/WorkspaceContext';
 import { formatDate, INVITATION_STATE_LABEL, INVITATION_STATE_TONE } from '../../lib/adminAccess';
 import { errorMessage, invitationsApi } from '../../lib/api';
 import type { InvitationState } from '../../lib/api';
@@ -26,11 +28,17 @@ interface InvitationsPanelProps {
  * expired / revoked, computed server-side) with per-invitation revocation,
  * and the shareable invite link. Invitation tokens are never listed; the one
  * exception is the link of the invitation just created, shown once to share
- * (InvitationLinkNotice). The backend emits no manager events for
- * invitations, so the list refreshes after every action and on focus.
+ * (InvitationLinkNotice). The list refreshes after every action, on focus,
+ * and live when someone answers an invitation this manager sent
+ * ('invitation:responded').
  */
 export const InvitationsPanel = ({ workspaceId, emailInvitationsAvailable = true, onPendingCountChange }: InvitationsPanelProps) => {
   const invitations = useApiQuery(() => invitationsApi.listWorkspaceInvitations(workspaceId), [workspaceId], { refetchOnFocus: true });
+  // Optional: the panel also renders outside a workspace layout (tests, previews).
+  const socket = useContext(WorkspaceContext)?.socket ?? null;
+  useSocketEvent<{ workspaceId: string }>(socket, 'invitation:responded', (payload) => {
+    if (payload.workspaceId === workspaceId) invitations.reload({ silent: true }).catch(() => undefined);
+  });
   const [filter, setFilter] = useState<'all' | InvitationState>('all');
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState<string | null>(null);

@@ -1,3 +1,4 @@
+import { toast } from 'react-toastify';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Socket } from 'socket.io-client';
 import { errorMessage, workspacesApi } from '../../lib/api';
@@ -100,7 +101,19 @@ export const useOptionalWorkspaces = () => useContext(WorkspacesContext) ?? null
  * Keeps the shared list live. Call it where the socket lives (WorkspaceLayout).
  * Renames are applied in place; anything that changes the signed-in user's
  * roles (and therefore server-computed capabilities) triggers a refetch.
+ * Workspace invitations: one accepted in another tab or window adds that
+ * workspace here too (no reload); someone answering an invitation this user
+ * sent shows a toast.
  */
+/** 'invitation:responded' — someone answered an invitation this user sent (no login, no token). */
+interface InvitationResponse {
+  invitationId: string;
+  workspaceId: string;
+  workspaceName: string | null;
+  state: 'accepted' | 'declined';
+  invitee: { id: string; username: string; displayName: string | null };
+}
+
 export const useWorkspaceLiveUpdates = (socket: Socket | null, userId: string | undefined) => {
   const { refresh, remove, applyUpdated, applyOrganizationUpdated: applyOrgUpdated } = useWorkspaces();
 
@@ -115,6 +128,15 @@ export const useWorkspaceLiveUpdates = (socket: Socket | null, userId: string | 
     };
     const onWorkspaceRemoved = ({ workspaceId }: { workspaceId: string }) => remove(workspaceId);
     const onOrganizationUpdated = (payload: { id: string; name: string }) => applyOrgUpdated(payload);
+    const onInvitationsChanged = (payload: { state?: string }) => {
+      if (payload?.state === 'accepted') reload();
+    };
+    const onInvitationResponded = (payload: InvitationResponse) => {
+      const who = payload.invitee.displayName || payload.invitee.username;
+      const where = payload.workspaceName ?? 'your workspace';
+      if (payload.state === 'accepted') toast.success(`${who} accepted your invitation to join ${where}.`, { toastId: `invitation-responded-${payload.invitationId}` });
+      else toast.info(`${who} declined your invitation to ${where}.`, { toastId: `invitation-responded-${payload.invitationId}` });
+    };
 
     socket.on('workspace:updated', onWorkspaceUpdated);
     socket.on('workspace:member_updated', onMemberUpdated);
@@ -122,6 +144,8 @@ export const useWorkspaceLiveUpdates = (socket: Socket | null, userId: string | 
     socket.on('organization:updated', onOrganizationUpdated);
     socket.on('organization:member_updated', onMemberUpdated);
     socket.on('organization:removed', reload);
+    socket.on('invitations:changed', onInvitationsChanged);
+    socket.on('invitation:responded', onInvitationResponded);
     return () => {
       socket.off('workspace:updated', onWorkspaceUpdated);
       socket.off('workspace:member_updated', onMemberUpdated);
@@ -129,6 +153,8 @@ export const useWorkspaceLiveUpdates = (socket: Socket | null, userId: string | 
       socket.off('organization:updated', onOrganizationUpdated);
       socket.off('organization:member_updated', onMemberUpdated);
       socket.off('organization:removed', reload);
+      socket.off('invitations:changed', onInvitationsChanged);
+      socket.off('invitation:responded', onInvitationResponded);
     };
   }, [socket, userId, refresh, remove, applyUpdated, applyOrgUpdated]);
 };

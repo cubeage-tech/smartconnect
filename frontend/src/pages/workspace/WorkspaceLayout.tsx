@@ -114,6 +114,8 @@ export const WorkspaceLayout = () => {
   // P3: unread @mentions/replies in this workspace — the Activity badge
   // (it used to total every unread message, which is what channel badges show).
   const [activityUnread, setActivityUnread] = useState(0);
+  // Workspace invitations awaiting an answer (account-wide): also on the Activity badge.
+  const [pendingInvitationCount, setPendingInvitationCount] = useState(0);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   // T.39: tablets (768–1023px) can hide the sidebar for a full-width view; remembered per device.
   const [tabletSidebarHidden, setTabletSidebarHidden] = useState(() => {
@@ -754,6 +756,7 @@ export const WorkspaceLayout = () => {
     unreadCounts,
     activityUnread,
     setActivityUnread,
+    setPendingInvitationCount,
     clearUnread,
     markChannelRead,
     fetchChannels,
@@ -870,7 +873,7 @@ export const WorkspaceLayout = () => {
               channels={channels}
               dms={dms}
               currentChannel={currentChannel}
-              activityUnread={activityUnread}
+              activityUnread={activityUnread + pendingInvitationCount}
               unreadCounts={unreadCounts}
               onSelectChannel={(ch: Channel) => {
                 navigate(`/${workspaceId}/c/${ch.id}`);
@@ -903,7 +906,7 @@ export const WorkspaceLayout = () => {
           <MobileTabBar
             activeView={activeView}
             chatsUnread={chatsUnread}
-            activityUnread={activityUnread}
+            activityUnread={activityUnread + pendingInvitationCount}
             onNavigate={(view) => {
               setIsSidebarOpen(false);
               navigate(`/${workspaceId}/${view}`);
