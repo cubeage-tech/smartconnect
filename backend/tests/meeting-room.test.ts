@@ -153,6 +153,11 @@ describe('former members and channel links', () => {
     const former = await createAndLoginUser();
     await addToWorkspace(former, workspaceId);
     const id = await openMeeting([former, alice], 5 * HOUR);
+    // The invitation e-mails go out in the background after the 201: let both finish first,
+    // or one landing after mockClear() below is counted as a reschedule e-mail.
+    await vi.waitFor(() =>
+      expect(vi.mocked(sendMeetingEmail).mock.calls.filter(([e]) => e.kind === 'invited' && e.meetingUrl.endsWith(id))).toHaveLength(2)
+    );
     await prisma.workspaceMember.delete({ where: { userId_workspaceId: { userId: former.user.id, workspaceId } } });
     vi.mocked(sendMeetingEmail).mockClear();
     const res = await as(organizer).post(`/api/meetings/${id}/reschedule`, {

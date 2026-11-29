@@ -63,7 +63,9 @@ describe('meeting reminders', () => {
     await post(bob, `/api/meetings/${m.id}/respond`, { response: 'declined' });
     const start = Date.parse(m.startsAt);
 
-    expect(await runMeetingReminders(new Date(start - 31 * MIN))).toEqual([]); // nothing due yet
+    // Nothing due yet for this meeting (scoped like the rest of this file: the test database is
+    // shared across runs, and another meeting's reminder may come due at this simulated time).
+    expect((await runMeetingReminders(new Date(start - 31 * MIN))).filter((r) => r.meetingId === m.id)).toEqual([]);
     const at30 = new Date(start - 30 * MIN + 1000);
     const [a, b] = await Promise.all([runMeetingReminders(at30), runMeetingReminders(at30)]);
     expect([...a, ...b].filter((r) => r.meetingId === m.id)).toHaveLength(1);

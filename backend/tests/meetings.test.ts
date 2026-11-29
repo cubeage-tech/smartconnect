@@ -223,6 +223,11 @@ describe('changing a meeting', () => {
   it('rescheduling asks attendees again, moves the reminders and e-mails the new time', async () => {
     const { body } = await schedule();
     const id = body.meeting.id;
+    // The invitation e-mails go out in the background after the 201: let both finish first,
+    // or one landing after mockClear() below is counted as a reschedule e-mail.
+    await vi.waitFor(() =>
+      expect(vi.mocked(sendMeetingEmail).mock.calls.filter(([e]) => e.kind === 'invited' && e.meetingUrl.endsWith(id))).toHaveLength(2)
+    );
     await as(alice).post(`/api/meetings/${id}/respond`, { response: 'accepted' });
     vi.mocked(sendMeetingEmail).mockClear();
     const startsAt = inHours(26);
