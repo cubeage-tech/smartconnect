@@ -63,7 +63,8 @@ const joinedWorkspace = async (userId: string, result: { workspaceId: string; ge
 // accept or decline. Only invitations addressed to this account's own e-mail.
 export const listReceivedInvitationsHandler = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   try {
-    res.json(await invitationsService.listReceivedInvitations(req.user!.id));
+    // ?all=1: every state, as notification-centre entries (Activity → Invitations); otherwise the pending ones to answer.
+    res.json(req.query.all === '1' ? await invitationsService.listInvitationNotifications(req.user!.id) : await invitationsService.listReceivedInvitations(req.user!.id));
   } catch (err) { next(err); }
 };
 

@@ -431,6 +431,74 @@ export const listReceivedInvitations = async (userId: string) => {
   return received;
 };
 
+export type InvitationNotificationState = 'pending' | 'accepted' | 'declined' | 'revoked' | 'expired' | 'unavailable';
+const NOTIFICATION_LIMIT = 50;
+
+/**
+ * GET /api/invitations/received?all=1 — the signed-in account's workspace
+ * invitations as notification-centre entries (Activity → Invitations), newest
+ * first, in every state. Each entry IS the invitation, read from it on every
+ * request — never a separate copy — so it can never disagree with it: no
+ * stale "pending" after an answer in another tab, a revocation or the expiry,
+ * and never two entries for one invitation. It survives reloads and new
+ * sessions because the invitation does.
+ *
+ * Only this account's own invitations (matched to its login, as the received
+ * list and acceptance are); no token, no invitee login, the inviter's public
+ * profile only. `actionable` is true exactly when accepting would succeed
+ * (the same rules as acceptLoadedInvitation): pending, unexpired, the newest
+ * for that workspace, from someone who still manages it, not yet a member,
+ * and the account is active. A pending invitation that fails one of those
+ * shows as 'unavailable'.
+ */
+export const listInvitationNotifications = async (userId: string) => {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, status: true } });
+  if (!user) throw new HttpError(401, 'Not signed in.');
+  const ids = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "Invitation" WHERE lower(email) = lower(${user.email}::text) ORDER BY "createdAt" DESC LIMIT ${NOTIFICATION_LIMIT}`;
+  if (ids.length === 0) return [];
+  const rows = await prisma.invitation.findMany({
+    where: { id: { in: ids.map((row) => row.id) } },
+    select: {
+      id: true,
+      status: true,
+      createdAt: true,
+      inviterId: true,
+      workspaceId: true,
+      workspace: { select: { id: true, name: true } },
+      inviter: { select: { id: true, username: true, profile: { select: { displayName: true } } } },
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  });
+  const memberOf = new Set(
+    (await prisma.workspaceMember.findMany({ where: { userId, workspaceId: { in: rows.map((r) => r.workspaceId) } }, select: { workspaceId: true } }))
+      .map((m) => m.workspaceId)
+  );
+  const active = canJoinWorkspaces(user);
+  const newestPending = new Set<string>();
+  const entries = [];
+  for (const row of rows) {
+    let state: InvitationNotificationState = invitationState(row);
+    if (state === 'pending') {
+      const answerable = active && !memberOf.has(row.workspaceId) && !newestPending.has(row.workspaceId) && (await stillManages(row.inviterId, row.workspaceId));
+      newestPending.add(row.workspaceId);
+      if (!answerable) state = 'unavailable';
+    }
+    entries.push({
+      id: row.id,
+      type: 'workspace_invitation' as const,
+      workspace: row.workspace,
+      inviter: { id: row.inviter.id, username: row.inviter.username, displayName: row.inviter.profile?.displayName ?? null },
+      createdAt: row.createdAt,
+      expiresAt: invitationExpiresAt(row),
+      state,
+      actionable: state === 'pending',
+      isMember: memberOf.has(row.workspaceId),
+    });
+  }
+  return entries;
+};
+
 /** POST /api/invitations/received/:invitationId/accept — same rules as accepting from the link. */
 export const acceptReceivedInvitation = async (userId: string, invitationId: unknown) =>
   acceptLoadedInvitation(await loadOwnInvitation(userId, invitationId), userId);
