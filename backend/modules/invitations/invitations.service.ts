@@ -11,7 +11,7 @@ import { HttpError } from '../../lib/httpError';
 import { findUserIdByEmail } from '../../lib/identity';
 import { isUuid } from '../../lib/messageInput';
 import { isSameEmail } from '../../lib/signupEmail';
-import { emitToRooms } from '../../sockets/registry';
+import { emitToRooms, emitToWorkspace } from '../../sockets/registry';
 import {
   assertWorkspace,
   canJoinWorkspaces,
@@ -288,6 +288,35 @@ export const acceptInvitation = async (token: string, userId: string) => {
 
 type InvitationRow = { id: string; email: string; status: string; createdAt: Date; inviterId: string; workspaceId: string };
 
+/**
+ * An invitation was answered. The invitee's other open sessions update (their
+ * pending list; on acceptance their workspace list too), the inviter hears the
+ * answer (frontend: a toast and a refreshed invitation list), and on
+ * acceptance the workspace's members see the new member. No login, no token.
+ * Best effort: a socket problem never undoes the answer itself.
+ */
+const announceInvitationResponse = async (invitation: InvitationRow, userId: string, state: 'accepted' | 'declined') => {
+  try {
+    const [workspace, invitee] = await Promise.all([
+      prisma.workspace.findUnique({ where: { id: invitation.workspaceId }, select: { name: true } }),
+      prisma.user.findUnique({ where: { id: userId }, select: { id: true, username: true, profile: { select: { displayName: true } } } }),
+    ]);
+    emitToRooms([], [userId], 'invitations:changed', { workspaceId: invitation.workspaceId, state });
+    if (invitee && invitation.inviterId !== userId) {
+      emitToRooms([], [invitation.inviterId], 'invitation:responded', {
+        invitationId: invitation.id,
+        workspaceId: invitation.workspaceId,
+        workspaceName: workspace?.name ?? null,
+        state,
+        invitee: { id: invitee.id, username: invitee.username, displayName: invitee.profile?.displayName ?? null },
+      });
+    }
+    if (state === 'accepted') emitToWorkspace(invitation.workspaceId, 'workspace:member_joined', { workspaceId: invitation.workspaceId, userId });
+  } catch (err) {
+    console.error('[invitations] could not announce an invitation answer', err instanceof Error ? err.message : err);
+  }
+};
+
 /** The acceptance rules above, for an invitation already loaded by token or by id. */
 const acceptLoadedInvitation = async (invitation: InvitationRow, userId: string) => {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, status: true } });
@@ -332,6 +361,7 @@ const acceptLoadedInvitation = async (invitation: InvitationRow, userId: string)
   });
   // Lost the race to a concurrent accept: fine if it was this same person.
   if (!consumed && !(await alreadyJoined())) throw new HttpError(400, DENIALS.used[1](invitation.email));
+  if (consumed) await announceInvitationResponse(invitation, userId, 'accepted');
 
   return { workspaceId: invitation.workspaceId, generalChannelId: generalChannel.id };
 };
@@ -410,6 +440,7 @@ const declineLoadedInvitation = async (invitation: InvitationRow, userId: string
   const declined = await prisma.invitation.updateMany({ where: { id: invitation.id, status: 'pending' }, data: { status: 'declined' } });
   if (declined.count === 0) throw new HttpError(400, 'Only pending invitations can be declined.');
   await logAuditEvent(userId, 'DECLINE_INVITATION', 'WORKSPACE', invitation.workspaceId, `Declined the invitation for ${invitation.email}`);
+  await announceInvitationResponse(invitation, userId, 'declined');
   return { id: invitation.id, state: 'declined' as const };
 };
 

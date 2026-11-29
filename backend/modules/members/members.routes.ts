@@ -76,6 +76,8 @@ router.get(
 // Members → Add people. A manager invites an existing account (201 new, 200
 // already pending); it is told live ('invitations:changed') and joins only
 // when it accepts (invitations.controller adds the rooms then).
+// { userIds: [...] }: the same invitations for several selected accounts in
+// one request, with an outcome per account (members.inviteWorkspaceMembers).
 router.post(
   '/workspaces/:workspaceId/members',
   ...requireSessionUser,
@@ -83,6 +85,10 @@ router.post(
   async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     try {
       const { workspaceId } = req.params;
+      if (Array.isArray(req.body?.userIds)) {
+        res.json(await members.inviteWorkspaceMembers(req.user!.id, workspaceId, req.body.userIds));
+        return;
+      }
       const result = await members.addWorkspaceMember(req.user!.id, workspaceId, req.body?.userId);
       res.status(result.status).json(result.body);
     } catch (err) {

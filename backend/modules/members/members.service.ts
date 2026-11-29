@@ -13,6 +13,7 @@ import {
   canSeeWorkspaceMemberEmails,
   canRemoveWorkspaceMember,
   DirectoryViewer,
+  invitationState,
   isGeneralChannelName,
   loadHierarchyActor,
   loadWorkspaceActor,
@@ -166,30 +167,70 @@ export const getMemberProfile = async (viewer: DirectoryViewer, workspaceId: str
 // existing-account invitation (invitations.service).
 
 
-/** GET /api/workspaces/:workspaceId/member-candidates?q= — active accounts not yet in the workspace. */
-export const searchMemberCandidates = async (actorId: string, workspaceId: string, query: { q?: unknown }) => {
+const CANDIDATE_PAGE = 20;
+
+/**
+ * GET /api/workspaces/:workspaceId/member-candidates?q=&cursor= — the "Add
+ * people" list: active registered accounts, 20 at a time in username order.
+ * With no query it lists them (browse); with one it matches the username or
+ * display name, or the exact login (never an e-mail substring — FA-SEC-03).
+ * Each entry says whether the account is already a member and whether an
+ * invitation to this workspace is pending, so the manager sees it before
+ * choosing. The caller never appears (nobody invites themselves). Only the
+ * public profile goes out: id, username, display name and photo id — never
+ * the login, which is read here only to match pending invitations.
+ */
+export const searchMemberCandidates = async (actorId: string, workspaceId: string, query: { q?: unknown; cursor?: unknown }) => {
   assertWorkspace(await loadWorkspaceActor(actorId, workspaceId), 'workspace.manageInvitations');
   const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : '';
-  if (!q) return { users: [] };
-  // Stage 6C (IDN-3): the exact login, in any letter case — never a pattern ("_", "%", "\" are ordinary characters).
-  const exactLogin = await userIdsByEmail(prisma, q);
-  const users = await prisma.user.findMany({
-    where: {
-      status: 'ACTIVE',
-      email: { notIn: RESERVED_LOGINS },
-      workspaces: { none: { workspaceId } },
-      OR: [
-        { username: { contains: q, mode: 'insensitive' } },
-        { profile: { displayName: { contains: q, mode: 'insensitive' } } },
-        // An exact login only — never an e-mail substring search (FA-SEC-03).
-        { id: { in: exactLogin } },
-      ],
+  const cursor = typeof query.cursor === 'string' && query.cursor.length <= 200 ? query.cursor : null;
+  const where: Prisma.UserWhereInput = {
+    status: 'ACTIVE',
+    email: { notIn: RESERVED_LOGINS },
+    id: { not: actorId },
+    ...(cursor ? { username: { gt: cursor } } : {}),
+  };
+  if (q) {
+    // Stage 6C (IDN-3): the exact login, in any letter case — never a pattern ("_", "%", "\" are ordinary characters).
+    const exactLogin = await userIdsByEmail(prisma, q);
+    where.OR = [
+      { username: { contains: q, mode: 'insensitive' } },
+      { profile: { displayName: { contains: q, mode: 'insensitive' } } },
+      // An exact login only — never an e-mail substring search (FA-SEC-03).
+      { id: { in: exactLogin } },
+    ];
+  }
+  const rows = await prisma.user.findMany({
+    where,
+    select: {
+      id: true,
+      username: true,
+      email: true,
+      profile: { select: { displayName: true, avatarAttachmentId: true } },
+      workspaces: { where: { workspaceId }, select: { id: true } },
     },
-    select: { id: true, username: true, profile: { select: { displayName: true } } },
     orderBy: { username: 'asc' },
-    take: 20,
+    take: CANDIDATE_PAGE + 1,
   });
-  return { users: users.map((u) => ({ id: u.id, username: u.username, displayName: u.profile?.displayName ?? null })) };
+  const page = rows.slice(0, CANDIDATE_PAGE);
+  const pending = await pendingInvitationAddresses(workspaceId);
+  return {
+    users: page.map((u) => ({
+      id: u.id,
+      username: u.username,
+      displayName: u.profile?.displayName ?? null,
+      avatarId: u.profile?.avatarAttachmentId ?? null,
+      isMember: u.workspaces.length > 0,
+      invitationPending: u.workspaces.length === 0 && pending.has(normalizeEmail(u.email)),
+    })),
+    nextCursor: rows.length > CANDIDATE_PAGE ? page[page.length - 1].username : null,
+  };
+};
+
+/** Logins with a live (pending, unexpired) invitation to the workspace — for matching only, never returned. */
+const pendingInvitationAddresses = async (workspaceId: string) => {
+  const rows = await prisma.invitation.findMany({ where: { workspaceId, status: 'pending' }, select: { email: true, status: true, createdAt: true } });
+  return new Set(rows.filter((row) => invitationState(row) === 'pending').map((row) => normalizeEmail(row.email)));
 };
 
 /**
@@ -204,6 +245,7 @@ export const addWorkspaceMember = async (actorId: string, workspaceId: string, u
   const actor = await loadWorkspaceActor(actorId, workspaceId);
   assertWorkspace(actor, 'workspace.manageInvitations');
   if (!isUuid(userId)) throw new HttpError(400, 'Choose a registered user to add.');
+  if (userId === actorId) throw new HttpError(400, "You can't invite yourself.");
   const target = await prisma.user.findUnique({
     where: { id: userId },
     select: { id: true, username: true, email: true, status: true, profile: { select: { displayName: true } } },
@@ -225,6 +267,42 @@ export const addWorkspaceMember = async (actorId: string, workspaceId: string, u
       user: { id: target.id, username: target.username, displayName: target.profile?.displayName ?? null },
     },
   };
+};
+
+export type InviteOutcome = 'invited' | 'pending' | 'member' | 'unavailable' | 'not_found' | 'self' | 'failed';
+const MAX_BULK_INVITES = 50;
+
+/**
+ * POST /api/workspaces/:workspaceId/members { userIds: [...] } — "Send
+ * invitations" for several selected accounts at once. The same invitation as
+ * the single form above (one per account, never a direct add), each on its
+ * own: one failing never stops the others, and every account gets its own
+ * outcome — invited, already pending, already a member, or why not.
+ */
+export const inviteWorkspaceMembers = async (actorId: string, workspaceId: string, userIds: unknown) => {
+  assertWorkspace(await loadWorkspaceActor(actorId, workspaceId), 'workspace.manageInvitations');
+  if (!Array.isArray(userIds) || userIds.length === 0) throw new HttpError(400, 'Choose at least one person to invite.');
+  if (userIds.length > MAX_BULK_INVITES) throw new HttpError(400, `Invite at most ${MAX_BULK_INVITES} people at a time.`);
+  const ids = [...new Set(userIds)];
+  const results: { userId: string; outcome: InviteOutcome; message?: string; user?: { id: string; username: string; displayName: string | null } }[] = [];
+  for (const userId of ids) {
+    if (typeof userId !== 'string' || !isUuid(userId)) {
+      results.push({ userId: String(userId).slice(0, 64), outcome: 'not_found', message: 'Not a registered user.' });
+      continue;
+    }
+    try {
+      const { body } = await addWorkspaceMember(actorId, workspaceId, userId);
+      results.push({ userId, outcome: body.duplicate ? 'pending' : 'invited', user: body.user });
+    } catch (err) {
+      const status = err instanceof HttpError ? err.status : 500;
+      const message = err instanceof HttpError ? err.message : 'Could not invite this person.';
+      const outcome: InviteOutcome =
+        userId === actorId ? 'self' : status === 404 ? 'not_found' : status === 409 && /already a member/.test(message) ? 'member' : status === 409 ? 'unavailable' : 'failed';
+      results.push({ userId, outcome, message });
+    }
+  }
+  const count = (o: InviteOutcome) => results.filter((r) => r.outcome === o).length;
+  return { results, summary: { invited: count('invited'), pending: count('pending'), member: count('member'), failed: results.length - count('invited') - count('pending') - count('member') } };
 };
 
 export interface DetachResult {
