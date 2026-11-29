@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { apiAs, createWorkspace, logIn, newUser, sendMessage, signUp, tokenOf, trackPageErrors, workspaceIdFrom, signOut } from './helpers';
 
 /**

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { expect, Page, test } from '@playwright/test';
+import { expect, Page, test } from './fixtures';
 import { apiAs, createWorkspace, logIn, newUser, sendMessage, signUp, tokenOf } from './helpers';
 
 /**

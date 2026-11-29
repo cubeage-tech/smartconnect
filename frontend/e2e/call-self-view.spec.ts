@@ -1,4 +1,4 @@
-import { APIRequestContext, Browser, expect, Page, test } from '@playwright/test';
+import { APIRequestContext, Browser, expect, Page, test } from './fixtures';
 import { apiAs, createWorkspace, E2EUser, newUser, signUp, tokenOf, trackPageErrors } from './helpers';
 
 /**

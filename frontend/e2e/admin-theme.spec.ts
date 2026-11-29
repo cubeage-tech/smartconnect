@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { Browser, expect, Locator, Page, test } from '@playwright/test';
+import { Browser, expect, Locator, Page, test } from './fixtures';
 import { newUser } from './helpers';
 
 /**

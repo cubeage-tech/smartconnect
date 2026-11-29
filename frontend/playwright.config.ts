@@ -85,7 +85,8 @@ export default defineConfig({
       },
     },
     {
-      command: `npx vite --port ${WEB_PORT} --strictPort`,
+      // Its own Vite dependency cache, never the one `npm run dev` uses (e2e/vite.e2e.config.ts).
+      command: `npx vite --port ${WEB_PORT} --strictPort --config e2e/vite.e2e.config.ts`,
       port: WEB_PORT,
       reuseExistingServer: false,
       timeout: 90_000,

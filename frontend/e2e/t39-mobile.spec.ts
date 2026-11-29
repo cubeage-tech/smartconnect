@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { BrowserContext, expect, Locator, Page, test } from '@playwright/test';
+import { BrowserContext, expect, Locator, Page, test } from './fixtures';
 import { acceptInvitationTo, apiAs, createWorkspace, logIn, newUser, pageToken, sendMessage, signUp, trackPageErrors } from './helpers';
 
 /**

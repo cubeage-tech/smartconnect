@@ -1,4 +1,4 @@
-import { expect, Page, test } from '@playwright/test';
+import { expect, Page, test } from './fixtures';
 import { acceptInvitationTo, API_URL, apiAs, createWorkspace, newUser, pageToken, signUp, trackPageErrors, signOut } from './helpers';
 
 /**

@@ -1,4 +1,4 @@
-import { Browser, expect, Page, test } from '@playwright/test';
+import { Browser, expect, Page, test } from './fixtures';
 import { apiAs, createWorkspace, E2EUser, makeTeamLead, newUser, signUp, tokenOf, trackPageErrors, workspaceIdFrom } from './helpers';
 
 /**
