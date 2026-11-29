@@ -82,7 +82,28 @@ export const CreateWorkspaceModal = ({ isOpen, onClose, onCreated, organization 
       // The workspace's own index route resolves straight into its General
       // channel (see WorkspaceIndex.tsx) — no need to know the channel id here.
       navigate(`/${res.workspace.id}`);
-      toast.success(`"${res.workspace.name}" created!`);
+      // Next step: invite the people who will work there (Settings → Members → Add people).
+      // Its own name ("Invite your team"): the People page and Settings have their own
+      // "Add members" / "Add people" buttons, and one name must not mean two actions.
+      const settingsMembers = `/${res.workspace.id}/settings?tab=members&add=people`;
+      toast.success(
+        ({ closeToast }) => (
+          <div className="flex items-center gap-3">
+            <span className="min-w-0 flex-1">"{res.workspace.name}" created!</span>
+            <button
+              type="button"
+              onClick={() => {
+                closeToast?.();
+                navigate(settingsMembers);
+              }}
+              className="shrink-0 rounded-lg px-2.5 py-1 text-sm font-semibold text-brand hover:bg-brand-soft pointer-coarse:min-h-11"
+            >
+              Invite your team
+            </button>
+          </div>
+        ),
+        { autoClose: 12_000 }
+      );
     } catch (err) {
       setError(errorMessage(err, 'Failed to create workspace.'));
     } finally {

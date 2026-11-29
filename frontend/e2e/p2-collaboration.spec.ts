@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { Browser, expect, Page, test } from '@playwright/test';
+import { Browser, expect, Page, test } from './fixtures';
 import { apiAs, createWorkspace, E2EUser, logIn, newUser, sendMessage, signUp, tokenOf, trackPageErrors, workspaceIdFrom } from './helpers';
 
 /**
@@ -143,17 +143,21 @@ test('P2: provisioning, login, Collab, private workspace, direct add, isolation,
     await expect(rail(pa).getByRole('group', { name: 'My workspaces' }).getByRole('button', { name: new RegExp(`Team ${a.username}`) })).toBeVisible();
   });
 
-  // 8 ── The owner invites B (search → Invite); B joins only by accepting.
+  // 8 ── The owner invites B (search → select → Send invitations); B joins only by accepting.
   await test.step('8. owner invites a registered user from Add people', async () => {
     await pa.goto(`/${teamWs}/settings?tab=members`);
     await pa.getByRole('button', { name: 'Add people' }).click();
-    const dialog = pa.getByRole('dialog');
-    await dialog.getByPlaceholder('Search by name, username or exact login').fill(b.username);
-    await dialog.getByRole('button', { name: `Invite ${b.username}` }).click();
-    await expect(dialog.getByText('Invitation sent')).toBeVisible();
+    const dialog = pa.getByRole('dialog', { name: 'Add members' });
+    await dialog.getByPlaceholder('Search by name, username or full e-mail').fill(b.username);
+    await dialog.getByRole('checkbox', { name: new RegExp(`\\(@${b.username}\\)$`) }).check();
+    await dialog.getByRole('button', { name: 'Send 1 invitation' }).click();
+    // Confirm before anything is sent ("Invite <name> to <workspace>?").
+    await pa.getByRole('dialog', { name: /^Invite .+\?$/ }).getByRole('button', { name: 'Send 1 invitation' }).click();
+    await expect(dialog.getByRole('status')).toHaveText('1 invitation sent.');
+    await expect(dialog.getByText('Invitation sent', { exact: true })).toBeVisible();
     // C is searchable but never invited.
-    await dialog.getByPlaceholder('Search by name, username or exact login').fill(c.username);
-    await expect(dialog.getByRole('button', { name: `Invite ${c.username}` })).toBeVisible();
+    await dialog.getByPlaceholder('Search by name, username or full e-mail').fill(c.username);
+    await expect(dialog.getByRole('checkbox', { name: new RegExp(`\\(@${c.username}\\)$`) })).toBeEnabled();
     await pa.keyboard.press('Escape');
   });
 

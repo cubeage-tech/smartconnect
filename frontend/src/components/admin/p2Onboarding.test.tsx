@@ -114,39 +114,123 @@ describe('Admin user management (P2)', () => {
   });
 });
 
-describe('Add people (P2)', () => {
-  it('searches registered accounts and invites one — they join only when they accept', async () => {
-    api.get.mockResolvedValue({ data: { users: [{ id: 'u9', username: 'bee', displayName: 'Bee Kay' }] } });
-    api.post.mockResolvedValue({ data: { invited: true, invitationId: 'inv1', duplicate: false, emailSent: false, user: { id: 'u9', username: 'bee', displayName: 'Bee Kay' } } });
-    const onInvited = vi.fn();
+describe('Add people (P2): browse, select several, send invitations', () => {
+  const people = [
+    { id: 'u1', username: 'ada', displayName: 'Ada Lovelace', avatarId: null, isMember: false, invitationPending: false },
+    { id: 'u2', username: 'bee', displayName: 'Bee Kay', avatarId: null, isMember: false, invitationPending: false },
+    { id: 'u3', username: 'cy', displayName: null, avatarId: null, isMember: true, invitationPending: false },
+    { id: 'u4', username: 'dee', displayName: null, avatarId: null, isMember: false, invitationPending: true },
+  ];
+  const listResponse = (users = people, nextCursor: string | null = null) => ({ data: { users, nextCursor } });
+  const open = (onInvited = vi.fn()) => {
     render(<AddMembersModal workspaceId="ws1" workspaceName="Acme" onClose={vi.fn()} onInvited={onInvited} />);
-    expect(screen.getByRole('dialog', { name: 'Add people' })).toHaveTextContent('They join when they accept the invitation in SmartConnect.');
+    return onInvited;
+  };
+  const box = (name: RegExp) => screen.getByRole('checkbox', { name });
+  /** The confirmation shown before anything is sent; confirms it. */
+  const confirmSend = async (title: string, label: string) => {
+    const confirmation = await screen.findByRole('dialog', { name: title });
+    fireEvent.click(within(confirmation).getByRole('button', { name: label }));
+    return confirmation;
+  };
+
+  it('lists registered people at once (no typing needed), marking members and pending invitations, which cannot be selected', async () => {
+    api.get.mockResolvedValue(listResponse());
+    open();
+    expect(screen.getByRole('dialog', { name: 'Add members' })).toHaveTextContent('They join when they accept the invitation in SmartConnect.');
+    expect(screen.getByRole('tab', { name: 'Existing users' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
+    expect(api.get).toHaveBeenCalledWith('/api/workspaces/ws1/member-candidates', { params: { q: '' } });
+    const list = screen.getByRole('list', { name: 'Registered people' });
+    expect(within(list).getByText('@cy').closest('li')).toHaveTextContent('Already a member');
+    expect(within(list).getByText('@dee').closest('li')).toHaveTextContent('Invitation pending');
+    expect(box(/Invite cy/)).toBeDisabled();
+    expect(box(/Invite dee/)).toBeDisabled();
+    expect(box(/Invite Ada Lovelace/)).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Send invitations' })).toBeDisabled();
+  });
+
+  it('search narrows the list (name, username or full e-mail)', async () => {
+    api.get.mockImplementation(async (_url: string, config?: { params?: { q?: string } }) => listResponse(config?.params?.q === 'bee' ? [people[1]] : people));
+    open();
+    await screen.findByText('Ada Lovelace');
     fireEvent.change(screen.getByLabelText('Search people'), { target: { value: 'bee' } });
-    expect(await screen.findByText('Bee Kay')).toBeInTheDocument();
-    expect(api.get).toHaveBeenCalledWith('/api/workspaces/ws1/member-candidates', { params: { q: 'bee' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Invite bee' }));
-    expect(await screen.findByText('Invitation sent')).toBeInTheDocument();
-    expect(api.post).toHaveBeenCalledWith('/api/workspaces/ws1/members', { userId: 'u9' });
+    await waitFor(() => expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument());
+    expect(screen.getByText('Bee Kay')).toBeInTheDocument();
+    expect(api.get).toHaveBeenLastCalledWith('/api/workspaces/ws1/member-candidates', { params: { q: 'bee' } });
+  });
+
+  it('sends one request for everyone selected, then marks them invited and reports the result', async () => {
+    api.get.mockResolvedValue(listResponse());
+    api.post.mockResolvedValue({
+      data: { results: [{ userId: 'u1', outcome: 'invited' }, { userId: 'u2', outcome: 'invited' }], summary: { invited: 2, pending: 0, member: 0, failed: 0 } },
+    });
+    const onInvited = open();
+    await screen.findByText('Ada Lovelace');
+    fireEvent.click(box(/Invite Ada Lovelace/));
+    fireEvent.click(box(/Invite Bee Kay/));
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Send 2 invitations' }));
+    // Nothing goes out before the manager confirms; the confirmation names everyone.
+    const confirmation = await screen.findByRole('dialog', { name: 'Invite 2 people to Acme?' });
+    expect(within(confirmation).getByRole('list', { name: 'Invitations to send' }).textContent).toBe('Ada LovelaceBee Kay');
+    expect(api.post).not.toHaveBeenCalled();
+    await confirmSend('Invite 2 people to Acme?', 'Send 2 invitations');
+    expect(await screen.findByRole('status')).toHaveTextContent('2 invitations sent.');
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post).toHaveBeenCalledWith('/api/workspaces/ws1/members', { userIds: ['u1', 'u2'] });
     expect(onInvited).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText('Added')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Invitation sent')).toHaveLength(2);
+    expect(box(/Invite Ada Lovelace/)).toBeDisabled(); // cannot be invited twice
+    expect(screen.getByRole('button', { name: 'Send invitations' })).toBeDisabled();
   });
 
-  it('an invitation that is already pending is shown as such', async () => {
-    api.get.mockResolvedValue({ data: { users: [{ id: 'u9', username: 'bee', displayName: null }] } });
-    api.post.mockResolvedValue({ data: { invited: true, invitationId: 'inv1', duplicate: true, emailSent: false, user: { id: 'u9', username: 'bee', displayName: null } } });
-    render(<AddMembersModal workspaceId="ws1" workspaceName="Acme" onClose={vi.fn()} onInvited={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText('Search people'), { target: { value: 'bee' } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Invite bee' }));
-    expect(await screen.findByText('Already invited')).toBeInTheDocument();
+  it('a partial failure names the person and keeps them selected to retry; the others are invited', async () => {
+    api.get.mockResolvedValue(listResponse());
+    api.post.mockResolvedValue({
+      data: {
+        results: [
+          { userId: 'u1', outcome: 'invited' },
+          { userId: 'u2', outcome: 'unavailable', message: 'That account is not active and cannot join this workspace.' },
+        ],
+        summary: { invited: 1, pending: 0, member: 0, failed: 1 },
+      },
+    });
+    const onInvited = open();
+    await screen.findByText('Ada Lovelace');
+    fireEvent.click(box(/Invite Ada Lovelace/));
+    fireEvent.click(box(/Invite Bee Kay/));
+    fireEvent.click(screen.getByRole('button', { name: 'Send 2 invitations' }));
+    await confirmSend('Invite 2 people to Acme?', 'Send 2 invitations');
+    expect(await screen.findByRole('status')).toHaveTextContent('1 invitation sent. 1 invitation could not be sent — see below.');
+    expect(screen.getByText('@bee').closest('li')).toHaveTextContent('That account is not active and cannot join this workspace.');
+    expect(box(/Invite Bee Kay/)).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Send 1 invitation' })).toBeEnabled();
+    expect(onInvited).toHaveBeenCalledTimes(1);
   });
 
-  it('shows why an invitation failed', async () => {
-    api.get.mockResolvedValue({ data: { users: [{ id: 'u9', username: 'bee', displayName: null }] } });
-    api.post.mockRejectedValue({ response: { status: 409, data: { error: 'bee is already a member of this workspace.' } } });
-    render(<AddMembersModal workspaceId="ws1" workspaceName="Acme" onClose={vi.fn()} onInvited={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText('Search people'), { target: { value: 'bee' } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Invite bee' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('bee is already a member of this workspace.');
+  it('shows why the invitations could not be sent at all', async () => {
+    api.get.mockResolvedValue(listResponse());
+    api.post.mockRejectedValue({ response: { status: 403, data: { error: 'Only workspace admins can invite people.' } } });
+    open();
+    await screen.findByText('Ada Lovelace');
+    fireEvent.click(box(/Invite Ada Lovelace/));
+    fireEvent.click(screen.getByRole('button', { name: 'Send 1 invitation' }));
+    await confirmSend('Invite Ada Lovelace to Acme?', 'Send 1 invitation');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only workspace admins can invite people.');
+    expect(box(/Invite Ada Lovelace/)).toBeChecked();
+  });
+
+  it('loads the next page of people', async () => {
+    api.get.mockImplementation(async (_url: string, config?: { params?: { cursor?: string } }) =>
+      config?.params?.cursor === 'bee' ? listResponse([{ ...people[0], id: 'u5', username: 'eve', displayName: 'Eve Ng' }]) : listResponse(people.slice(0, 2), 'bee')
+    );
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more people' }));
+    expect(await screen.findByText('Eve Ng')).toBeInTheDocument();
+    expect(api.get).toHaveBeenLastCalledWith('/api/workspaces/ws1/member-candidates', { params: { q: '', cursor: 'bee' } });
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show more people' })).not.toBeInTheDocument();
   });
 });
 

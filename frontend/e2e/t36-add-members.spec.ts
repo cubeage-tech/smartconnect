@@ -1,4 +1,4 @@
-import { Browser, expect, Page, test } from '@playwright/test';
+import { Browser, expect, Page, test } from './fixtures';
 import { apiAs, createWorkspace, logIn, newUser, signUp, tokenOf, trackPageErrors } from './helpers';
 
 /**
@@ -49,11 +49,15 @@ test('Team Lead adds members from the People page without e-mail; the member sig
     await openPeople(lead);
     await lead.getByRole('button', { name: 'Add members' }).click();
     const form = lead.getByRole('dialog', { name: 'Add members' });
+    // The one Add members dialog opens on Existing users; new people are on the other tab.
+    await expect(form.getByRole('tab', { name: 'Existing users' })).toHaveAttribute('aria-selected', 'true');
+    await form.getByRole('tab', { name: 'Invite new people' }).click();
     await expect(form).toContainText('e-mailed to them when this server can send e-mail');
     await expect(form.getByLabel('Role')).toHaveValue('Member');
     await form.getByLabel('E-mail addresses').fill(memberEmail);
     await form.getByLabel('Display name (optional)').fill(`Mia ${run}`);
     await form.getByRole('button', { name: 'Add members' }).click();
+    await lead.getByRole('dialog', { name: `Add ${memberEmail} to ${workspaceName}?` }).getByRole('button', { name: 'Add members' }).click();
     const result = lead.getByRole('dialog', { name: 'Member invitation' });
     // E2E runs without an e-mail provider: said plainly, and the details are shown to share.
     await expect(result).toContainText(`Account created for Mia ${run}. They join ${workspaceName} when they activate it — no e-mail was sent (e-mail delivery isn't configured).`);
@@ -106,8 +110,10 @@ test('Team Lead adds members from the People page without e-mail; the member sig
     await openPeople(lead);
     await lead.getByRole('button', { name: 'Add members' }).click();
     const form = lead.getByRole('dialog', { name: 'Add members' });
+    await form.getByRole('tab', { name: 'Invite new people' }).click();
     await form.getByLabel('E-mail addresses').fill(existingUser.email);
     await form.getByRole('button', { name: 'Add members' }).click();
+    await lead.getByRole('dialog', { name: `Add ${existingUser.email} to ${workspaceName}?` }).getByRole('button', { name: 'Add members' }).click();
     await expect(form.getByRole('list', { name: 'Results' })).toContainText('Already has an account — invitation created; they see it in SmartConnect and accept it there');
     await form.getByRole('button', { name: 'Done' }).click();
     await expect(form).toHaveCount(0);
@@ -122,8 +128,10 @@ test('Team Lead adds members from the People page without e-mail; the member sig
     // A second add of the same account says it is already a member, and creates nothing.
     await lead.getByRole('button', { name: 'Add members' }).click();
     const again = lead.getByRole('dialog', { name: 'Add members' });
+    await again.getByRole('tab', { name: 'Invite new people' }).click();
     await again.getByLabel('E-mail addresses').fill(existingUser.email);
     await again.getByRole('button', { name: 'Add members' }).click();
+    await lead.getByRole('dialog', { name: `Add ${existingUser.email} to ${workspaceName}?` }).getByRole('button', { name: 'Add members' }).click();
     await expect(again.getByRole('list', { name: 'Results' })).toContainText(`Already a member of ${workspaceName}`);
     await again.getByRole('button', { name: 'Done' }).click();
     const members = await (await apiAs(request, await tokenOf(lead)).get(`/api/workspaces/${workspaceId}/members?q=${encodeURIComponent(existingUser.username)}`)).json();

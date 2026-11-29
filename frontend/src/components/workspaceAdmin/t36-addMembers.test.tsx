@@ -54,18 +54,31 @@ describe('People page: Add member', () => {
     renderPeople();
     fireEvent.click(await screen.findByRole('button', { name: 'Add members' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add members' });
+    // The one Add members dialog: registered people first, new people by e-mail on the other tab.
+    expect(within(dialog).getByRole('tab', { name: 'Existing users' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'Invite new people' }));
     expect(within(dialog).getByLabelText('Role')).toHaveValue('Member');
     expect(within(dialog).getByLabelText('Role')).toHaveAttribute('readonly');
     // E-mail is reported per address after sending — never promised up front.
     expect(dialog).toHaveTextContent(/e-mailed to them when this server can send e-mail/);
   });
 
-  it('a manager who is not a Team Lead adds existing accounts instead', async () => {
+  it('a manager who is not a Team Lead gets the same dialog: existing accounts, or e-mail invitations — never account creation', async () => {
     h.hierarchy = { role: 'MEMBER', canCreateWorkspaces: false, canProvisionMembers: false };
+    api.post.mockResolvedValue({ data: { success: true, id: 'wi1', emailSent: true, existingAccount: false } });
     renderPeople();
     fireEvent.click(await screen.findByRole('button', { name: 'Add members' }));
-    expect(await screen.findByRole('dialog', { name: 'Add people' })).toBeInTheDocument();
-    expect(screen.queryByRole('dialog', { name: 'Add members' })).not.toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Add members' });
+    expect(within(dialog).getByRole('tab', { name: 'Existing users' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(dialog).getByLabelText('Search people')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'Invite new people' }));
+    expect(within(dialog).queryByLabelText(/Display name/)).not.toBeInTheDocument(); // no account to name
+    fireEvent.change(within(dialog).getByLabelText('E-mail addresses'), { target: { value: 'sam@acme.io' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send invitations' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Invite sam@acme.io to SmartUnifolio?' })).getByRole('button', { name: 'Send invitations' }));
+    expect(await within(dialog).findByText('Invitation e-mailed — they create their account from the link, then join')).toBeInTheDocument();
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post).toHaveBeenCalledWith('/api/workspaces/w1/invites', { email: 'sam@acme.io' });
   });
 
   it('no button for people who cannot manage members, or in SmartConnect Collab', async () => {
@@ -93,8 +106,10 @@ describe('People page: Add member', () => {
     renderPeople();
     fireEvent.click(await screen.findByRole('button', { name: 'Add members' }));
     const form = await screen.findByRole('dialog', { name: 'Add members' });
+    fireEvent.click(within(form).getByRole('tab', { name: 'Invite new people' }));
     fireEvent.change(within(form).getByLabelText('E-mail addresses'), { target: { value: 'mia@acme.io' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Add members' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Add mia@acme.io to SmartUnifolio?' })).getByRole('button', { name: 'Add members' }));
     const result = await screen.findByRole('dialog', { name: 'Member invitation' });
     expect(result).toHaveTextContent('Account created for Mia Chen');
     expect(result).toHaveTextContent('They join SmartUnifolio when they activate it — no e-mail is sent');

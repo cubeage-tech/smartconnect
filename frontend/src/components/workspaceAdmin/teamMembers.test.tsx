@@ -51,6 +51,7 @@ describe('Add members (Stage 3)', () => {
     fireEvent.change(within(dialog).getByLabelText(/E-mail addresses/), { target: { value: ' Mia@Acme.io ' } });
     fireEvent.change(within(dialog).getByLabelText(/Display name/), { target: { value: 'Mia Member' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add members' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Add Mia@Acme.io to Design?' })).getByRole('button', { name: 'Add members' })); // confirm
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/workspaces/w1/member-invitations', { email: 'Mia@Acme.io', displayName: 'Mia Member' }));
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ credentials: CREDENTIALS, delivery: { emailSent: true } })));
   });
@@ -68,6 +69,7 @@ describe('Add members (Stage 3)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Add members' });
     fireEvent.change(within(dialog).getByLabelText(/E-mail addresses/), { target: { value: 'omar@acme.io' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add members' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Add omar@acme.io to Design?' })).getByRole('button', { name: 'Add members' })); // confirm
     expect(await within(dialog).findByText(/Already has an account — invitation sent/)).toBeInTheDocument();
     expect(api.post).toHaveBeenLastCalledWith('/api/workspaces/w1/invites', { email: 'omar@acme.io' });
     expect(api.post).not.toHaveBeenCalledWith('/api/workspaces/w1/members', expect.anything());
@@ -80,6 +82,7 @@ describe('Add members (Stage 3)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Add members' });
     fireEvent.change(within(dialog).getByLabelText(/E-mail addresses/), { target: { value: 'mia@acme.io' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add members' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Add mia@acme.io to Design?' })).getByRole('button', { name: 'Add members' })); // confirm
     expect(await within(dialog).findByText(/awaiting activation/)).toBeInTheDocument();
     expect(api.post).toHaveBeenCalledTimes(1);
   });

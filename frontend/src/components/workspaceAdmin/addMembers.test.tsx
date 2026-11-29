@@ -50,6 +50,12 @@ const submit = (dialog: HTMLElement, value: string) => {
   fireEvent.change(within(dialog).getByLabelText('E-mail addresses'), { target: { value } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Add members' }));
 };
+/** The confirmation shown before anything is sent; confirms it. */
+const confirmAdd = async (name: string) => {
+  const confirmation = await screen.findByRole('dialog', { name });
+  fireEvent.click(within(confirmation).getByRole('button', { name: 'Add members' }));
+  return confirmation;
+};
 const resultFor = async (dialog: HTMLElement, email: string) => within(await within(dialog).findByRole('list', { name: 'Results' })).getByText(email).closest('li') as HTMLElement;
 
 describe('People → Add members', () => {
@@ -70,6 +76,12 @@ describe('People → Add members', () => {
     });
     const { dialog, onChanged, onCreated } = open();
     submit(dialog, 'ana@acme.io, Ben@acme.io\nANA@acme.io omar@acme.io; mia@acme.io zoe@acme.io not-an-email');
+    // Nothing is sent before the lead confirms; the confirmation lists what will be sent, and what will not.
+    const confirmation = await screen.findByRole('dialog', { name: 'Add 5 people to Design?' });
+    expect(within(confirmation).getByRole('list', { name: 'Addresses to send' }).textContent).toBe('ana@acme.ioBen@acme.ioomar@acme.iomia@acme.iozoe@acme.io');
+    expect(confirmation).toHaveTextContent('Not valid, so not sent: not-an-email');
+    expect(api.post).not.toHaveBeenCalled();
+    await confirmAdd('Add 5 people to Design?');
 
     expect(await resultFor(dialog, 'ana@acme.io')).toHaveTextContent('Account created — activation e-mail sent');
     expect(await resultFor(dialog, 'Ben@acme.io')).toHaveTextContent("Account created — no e-mail was sent (e-mail delivery isn't configured)");
@@ -98,6 +110,7 @@ describe('People → Add members', () => {
     });
     const { dialog, onChanged } = open();
     submit(dialog, 'omar@acme.io');
+    await confirmAdd('Add omar@acme.io to Design?');
     const row = await resultFor(dialog, 'omar@acme.io');
     expect(row).toHaveTextContent('Already has an account — invitation created; they see it in SmartConnect and accept it there (no e-mail was sent)');
     fireEvent.click(within(row).getByRole('button', { name: 'Copy invitation link for omar@acme.io' }));
@@ -112,6 +125,7 @@ describe('People → Add members', () => {
     });
     const { dialog } = open();
     submit(dialog, 'omar@acme.io');
+    await confirmAdd('Add omar@acme.io to Design?');
     expect(await resultFor(dialog, 'omar@acme.io')).toHaveTextContent('Already has an account — an invitation to Design is already pending');
   });
 
@@ -120,5 +134,15 @@ describe('People → Add members', () => {
     submit(dialog, 'nope, also nope');
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Enter at least one valid e-mail address.');
     expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('cancelling the confirmation sends nothing and keeps what was typed', async () => {
+    const { dialog } = open();
+    submit(dialog, 'mia@acme.io');
+    const confirmation = await screen.findByRole('dialog', { name: 'Add mia@acme.io to Design?' });
+    fireEvent.click(within(confirmation).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add mia@acme.io to Design?' })).not.toBeInTheDocument());
+    expect(api.post).not.toHaveBeenCalled();
+    expect(within(dialog).getByLabelText('E-mail addresses')).toHaveValue('mia@acme.io');
   });
 });

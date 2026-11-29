@@ -89,11 +89,33 @@ export interface MemberCandidate {
   id: string;
   username: string;
   displayName: string | null;
+  /** Their public profile photo (an attachment id), if they set one. */
+  avatarId?: string | null;
+  /** Already in this workspace: listed, never selectable. */
+  isMember?: boolean;
+  /** An invitation to this workspace is already pending for them. */
+  invitationPending?: boolean;
 }
 
-/** Active registered accounts not yet in the workspace (username, display name or exact login). */
-export const searchMemberCandidates = (workspaceId: string, q: string) =>
-  http.get<{ users: MemberCandidate[] }>(`/api/workspaces/${seg(workspaceId)}/member-candidates`, { q });
+/**
+ * "Add people": active registered accounts, 20 per page in username order —
+ * all of them with no query, or those matching the username, display name or
+ * the exact login. Members and pending invitations are marked; the caller is
+ * never listed; no login or e-mail is returned.
+ */
+export const searchMemberCandidates = (workspaceId: string, q: string, cursor?: string | null) =>
+  http.get<{ users: MemberCandidate[]; nextCursor?: string | null }>(`/api/workspaces/${seg(workspaceId)}/member-candidates`, cursor ? { q, cursor } : { q });
+
+/** What happened to each selected person when invitations were sent. */
+export type InviteOutcome = 'invited' | 'pending' | 'member' | 'unavailable' | 'not_found' | 'self' | 'failed';
+export interface BulkInvitationResult {
+  results: { userId: string; outcome: InviteOutcome; message?: string; user?: { id: string; username: string; displayName: string | null } }[];
+  summary: { invited: number; pending: number; member: number; failed: number };
+}
+
+/** Invites several existing accounts at once (one invitation each; each joins as a MEMBER when it accepts). */
+export const inviteRegisteredUsers = (workspaceId: string, userIds: string[]) =>
+  http.post<BulkInvitationResult>(`/api/workspaces/${seg(workspaceId)}/members`, { userIds });
 
 /** Settings → Members → Add people: the invitation created for an existing account (never its login or link). */
 export interface RegisteredUserInvitation {

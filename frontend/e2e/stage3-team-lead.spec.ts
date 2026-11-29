@@ -1,4 +1,4 @@
-import { Browser, expect, Page, test } from '@playwright/test';
+import { Browser, expect, Page, test } from './fixtures';
 import { apiAs, logIn, makeTeamLead, newUser, signUp, tokenOf, trackPageErrors } from './helpers';
 
 /**
@@ -32,6 +32,8 @@ const addTeamMember = async (page: Page, email: string, displayName: string) => 
   await form.getByLabel('E-mail addresses').fill(email);
   await form.getByLabel('Display name (optional)').fill(displayName);
   await form.getByRole('button', { name: 'Add members' }).click();
+  // Confirm before anything is sent ("Add <address> to <workspace>?").
+  await page.getByRole('dialog', { name: /^Add .+\?$/ }).getByRole('button', { name: 'Add members' }).click();
   return form;
 };
 

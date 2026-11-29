@@ -1,5 +1,6 @@
 import { MailPlus, Search, UserPlus, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import type { Socket } from 'socket.io-client';
 import { useHierarchy } from '../../hooks/useHierarchy';
@@ -20,8 +21,7 @@ import { AccessProblem } from '../management/AccessProblem';
 import { RoleBadge } from '../management/RoleBadge';
 import { Button, EmptyState, LoadingState, Spinner, TextInput, useConfirm } from '../ui';
 import { MemberCredentialsModal } from './MemberCredentialsModal';
-import { AddMembersModal } from './AddMembersModal';
-import { AddTeamMemberModal } from './AddTeamMemberModal';
+import { AddMembersDialog, AddMembersTab } from './AddMembersDialog';
 import { MemberActivationsPanel } from './MemberActivationsPanel';
 
 interface WorkspaceMembersPanelProps {
@@ -40,8 +40,12 @@ const selectClass =
 /**
  * Workspace members with role management. Role and removal controls appear
  * only where lib/policy would allow them (adminAccess.ts); the server decides.
- * Live: `workspace:member_updated` patches roles in place. Joins and removals
- * have no room event, so the list also refreshes on focus.
+ * Live: `workspace:member_updated` patches roles in place; `workspace:member_joined`
+ * (someone accepted an invitation) refreshes the list, which also refreshes on
+ * focus. "Add people" and "Add team member" open the one Add members dialog
+ * (AddMembersDialog, as on the People page) on Existing users and Invite new
+ * people respectively; `?add=people` opens it on Existing users (the "Invite
+ * your team" action offered right after a workspace is created).
  */
 export const WorkspaceMembersPanel = ({ workspaceId, settings, access, viewerId, socket, refreshKey = 0 }: WorkspaceMembersPanelProps) => {
   const members = usePagedSearch<WorkspaceMember>(
@@ -49,11 +53,11 @@ export const WorkspaceMembersPanel = ({ workspaceId, settings, access, viewerId,
     `${workspaceId}:${refreshKey}`
   );
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  /** Add members is open, on this tab. */
+  const [adding, setAdding] = useState<AddMembersTab | null>(null);
   // Stage 3 (T.22): Team Leads provision new Members into workspaces they manage.
   const hierarchy = useHierarchy();
   const canProvision = access.canManageInvitations && hierarchy?.canProvisionMembers === true;
-  const [addingNew, setAddingNew] = useState(false);
   const [provisioned, setProvisioned] = useState<MemberProvisionResult | null>(null);
   const [activationsKey, setActivationsKey] = useState(0);
   const { confirm, dialog } = useConfirm();
@@ -65,6 +69,17 @@ export const WorkspaceMembersPanel = ({ workspaceId, settings, access, viewerId,
   });
 
   const { refresh } = members;
+  useSocketEvent<{ workspaceId: string }>(socket, 'workspace:member_joined', (payload) => {
+    if (payload.workspaceId === workspaceId) refresh();
+  });
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get('add') !== 'people') return;
+    if (access.canManageInvitations) setAdding('existing');
+    const next = new URLSearchParams(searchParams);
+    next.delete('add');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, access.canManageInvitations]);
   useEffect(() => {
     const onFocus = () => {
       if (document.visibilityState !== 'hidden') refresh();
@@ -114,14 +129,15 @@ export const WorkspaceMembersPanel = ({ workspaceId, settings, access, viewerId,
   return (
     <div className="space-y-4">
       {dialog}
-      {adding && <AddMembersModal workspaceId={workspaceId} workspaceName={settings.name} onClose={() => setAdding(false)} onInvited={refresh} />}
-      {addingNew && (
-        <AddTeamMemberModal
+      {adding && (
+        <AddMembersDialog
           workspaceId={workspaceId}
           workspaceName={settings.name}
-          onClose={() => setAddingNew(false)}
+          canProvision={canProvision}
+          initialTab={adding}
+          onClose={() => setAdding(null)}
           onCreated={(result) => {
-            setAddingNew(false);
+            setAdding(null);
             setProvisioned(result);
             setActivationsKey((k) => k + 1);
           }}
@@ -145,10 +161,10 @@ export const WorkspaceMembersPanel = ({ workspaceId, settings, access, viewerId,
         />
       </div>
       {access.canManageInvitations && (
-        <Button icon={<UserPlus size={15} aria-hidden="true" />} onClick={() => setAdding(true)}>Add people</Button>
+        <Button icon={<UserPlus size={15} aria-hidden="true" />} onClick={() => setAdding('existing')}>Add people</Button>
       )}
       {canProvision && (
-        <Button variant="secondary" icon={<MailPlus size={15} aria-hidden="true" />} onClick={() => setAddingNew(true)}>Add team member</Button>
+        <Button variant="secondary" icon={<MailPlus size={15} aria-hidden="true" />} onClick={() => setAdding('new')}>Add team member</Button>
       )}
       </div>
       {!access.canChangeRoles && !access.canRemoveMembers && (
