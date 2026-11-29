@@ -6,6 +6,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { displayNameOf, updatePerson } from '../../lib/people';
 import { UserProfileSettings } from '../../types';
 import { Avatar } from '../ui/Avatar';
+import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 
 /** QA H4: what the server accepts as a profile photo (users.service.ts). */
@@ -111,17 +112,12 @@ export const ProfileSettingsModal = ({ onClose }: ProfileSettingsModalProps) => 
       onClose={onClose}
       footer={
         <>
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50">
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="button"
-            onClick={save}
-            disabled={!form || saving}
-            className="px-4 py-2 rounded-lg bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50 inline-flex items-center gap-2"
-          >
-            {saving && <Loader2 size={14} className="animate-spin" aria-hidden="true" />} Save
-          </button>
+          </Button>
+          <Button onClick={save} disabled={!form} loading={saving}>
+            Save
+          </Button>
         </>
       }
     >

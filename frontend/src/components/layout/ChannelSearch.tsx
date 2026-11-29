@@ -207,7 +207,7 @@ export const ChannelSearch = ({ scope, workspace = null, onOpenResult }: Channel
         onKeyDown={onKeyDown}
         // QA L24: short on phones, and long placeholders end in "…" instead of being cut mid-word.
         placeholder={scopeLabel ? (phone ? 'Search messages' : `Search messages in ${scopeLabel}`) : 'Open a channel or conversation to search it'}
-        className="text-ellipsis w-full h-8 bg-white/[0.07] border border-white/[0.08] focus:border-accent-400/60 focus:bg-white/[0.11] rounded-lg pl-8 md:pl-9 pr-14 text-[13px] text-sidebar-fg placeholder:text-sidebar-fg-muted outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed [&::-webkit-search-cancel-button]:hidden"
+        className="text-ellipsis w-full h-8 pointer-coarse:h-11 bg-white/[0.07] border border-white/[0.08] focus:border-accent-400/60 focus:bg-white/[0.11] rounded-lg pl-8 md:pl-9 pr-14 text-[13px] text-sidebar-fg placeholder:text-sidebar-fg-muted outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed [&::-webkit-search-cancel-button]:hidden"
       />
       {!query && (
         <kbd aria-hidden="true" className="pointer-events-none absolute right-3 md:right-5 top-1/2 hidden -translate-y-1/2 rounded border border-white/10 px-1.5 py-px font-sans text-[10px] text-sidebar-fg-muted sm:block">
@@ -242,7 +242,7 @@ export const ChannelSearch = ({ scope, workspace = null, onOpenResult }: Channel
                   aria-pressed={everywhere === option.all}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => setEverywhere(option.all)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-semibold truncate max-w-[50%] ${
+                  className={`px-2.5 py-1 pointer-coarse:min-h-11 rounded-md text-xs font-semibold truncate max-w-[50%] ${
                     everywhere === option.all ? 'bg-brand text-on-brand' : 'text-fg-muted hover:bg-surface-tertiary'
                   }`}
                 >

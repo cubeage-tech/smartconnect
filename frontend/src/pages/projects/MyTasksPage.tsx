@@ -132,16 +132,13 @@ export const MyTasksPage = () => {
           <h1 className="text-2xl font-bold tracking-tight text-fg">My tasks</h1>
           <p className="mt-1 text-sm text-fg-muted">The work assigned to you in this workspace.</p>
         </header>
-        <div className="overflow-x-auto">
-          <Tabs
-            label="Task views"
-            idPrefix="my-tasks"
-            value={view}
-            onChange={(id) => setParams(id === 'assigned' ? {} : { view: id }, { replace: true })}
-            tabs={visibleViews.map((v) => ({ id: v.id, label: v.label, count: counts?.[v.count] }))}
-            className="min-w-max"
-          />
-        </div>
+        <Tabs
+          label="Task views"
+          idPrefix="my-tasks"
+          value={view}
+          onChange={(id) => setParams(id === 'assigned' ? {} : { view: id }, { replace: true })}
+          tabs={visibleViews.map((v) => ({ id: v.id, label: v.label, count: counts?.[v.count] }))}
+        />
         <div role="tabpanel" id={`my-tasks-panel-${view}`} aria-labelledby={`my-tasks-tab-${view}`} className="mt-4">
           {error ? (
             <ErrorState message={error} onRetry={() => void load()} />

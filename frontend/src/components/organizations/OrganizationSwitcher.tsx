@@ -18,7 +18,7 @@ export const OrganizationSwitcher = ({ organizations, currentId, layoutWorkspace
     <Menu
       label="Switch organization"
       align="right"
-      triggerClassName="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-line bg-surface text-sm font-semibold text-fg hover:bg-surface-tertiary"
+      triggerClassName="inline-flex items-center gap-1.5 h-10 pointer-coarse:h-11 px-3 rounded-xl border border-line bg-surface text-sm font-semibold text-fg hover:bg-surface-tertiary"
       trigger={
         <>
           <Building2 size={14} aria-hidden="true" />

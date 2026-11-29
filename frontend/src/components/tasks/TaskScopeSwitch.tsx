@@ -17,7 +17,7 @@ export const TaskScopeSwitch = ({ workspaceId, current }: { workspaceId: string;
       type="button"
       aria-current={current === id ? 'page' : undefined}
       onClick={() => current !== id && navigate(`/${workspaceId}/${view}`)}
-      className={`flex min-h-10 items-center justify-center rounded-lg text-sm font-semibold transition-colors ${current === id ? 'bg-surface text-fg shadow-sm' : 'text-fg-muted active:bg-surface'}`}
+      className={`flex min-h-10 pointer-coarse:min-h-11 items-center justify-center rounded-lg text-sm font-semibold transition-colors ${current === id ? 'bg-surface text-fg shadow-sm' : 'text-fg-muted active:bg-surface'}`}
     >
       {label}
     </button>

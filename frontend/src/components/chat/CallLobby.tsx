@@ -130,24 +130,24 @@ export const CallLobby = ({ callType, title, joinLabel, onJoin, onCancel }: Call
   };
 
   const toggle = 'flex h-11 w-11 items-center justify-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
-  const select = 'h-9 w-full min-w-0 rounded-lg border border-line bg-surface px-2 text-sm text-fg';
+  const select = 'h-9 pointer-coarse:h-11 w-full min-w-0 rounded-lg border border-line bg-surface px-2 text-sm text-fg';
 
   // QA M2: rendered at the end of <body> (ui/Layer) above the app header, so
   // the header is covered like the rest of the page while choosing devices.
   return (
     <Layer>
-    <div className="fixed inset-0 z-[140] flex items-center justify-center bg-overlay p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="call-lobby-title">
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl">
-        <header className="flex items-center gap-2 border-b border-line px-5 py-3">
+    <div className="fixed inset-0 z-[140] flex items-center justify-center bg-overlay p-4 backdrop-blur-sm [@media(max-height:540px)]:p-2" role="dialog" aria-modal="true" aria-labelledby="call-lobby-title">
+      <div className="flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl">
+        <header className="flex shrink-0 items-center gap-2 border-b border-line px-5 py-3">
           {callType === 'video' ? <Video size={16} className="text-brand" aria-hidden="true" /> : <Phone size={16} className="text-brand" aria-hidden="true" />}
           <h2 id="call-lobby-title" className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">{title}</h2>
-          <button type="button" onClick={cancel} aria-label="Close call setup" className="rounded-md p-1.5 text-fg-subtle hover:bg-surface-tertiary hover:text-fg">
+          <button type="button" onClick={cancel} aria-label="Close call setup" className="inline-flex items-center justify-center rounded-md p-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-fg-subtle hover:bg-surface-tertiary hover:text-fg">
             <X size={16} aria-hidden="true" />
           </button>
         </header>
 
-        <div className="p-5">
-          <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-neutral-900">
+        <div className="min-h-0 overflow-y-auto overscroll-contain p-5 [@media(max-height:540px)]:p-3">
+          <div className="relative mx-auto flex aspect-video max-h-[40dvh] items-center justify-center overflow-hidden rounded-xl bg-neutral-900">
             {callType === 'video' && hasCamera && (
               <video ref={videoRef} autoPlay playsInline muted aria-label="Your camera preview" className={`h-full w-full -scale-x-100 object-cover ${camOn && state === 'ready' ? '' : 'invisible'}`} />
             )}
@@ -225,16 +225,16 @@ export const CallLobby = ({ callType, title, joinLabel, onJoin, onCancel }: Call
           </div>
         </div>
 
-        <footer className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
+        <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-line px-5 py-3">
           {state === 'error' && (
             <button type="button" onClick={() => setAttempt((n) => n + 1)} className="mr-auto rounded-lg px-3 py-2 text-sm font-semibold text-brand hover:bg-brand-soft">
               Try again
             </button>
           )}
-          <button type="button" onClick={cancel} className="rounded-lg px-3 py-2 text-sm font-semibold text-fg-muted hover:bg-surface-tertiary">
+          <button type="button" onClick={cancel} className="rounded-lg px-3 py-2 pointer-coarse:min-h-11 text-sm font-semibold text-fg-muted hover:bg-surface-tertiary">
             Cancel
           </button>
-          <button type="button" onClick={join} disabled={state !== 'ready'} className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-on-brand hover:bg-brand-hover disabled:opacity-50">
+          <button type="button" onClick={join} disabled={state !== 'ready'} className="rounded-lg bg-brand px-4 py-2 pointer-coarse:min-h-11 text-sm font-semibold text-on-brand hover:bg-brand-hover disabled:opacity-50">
             {joinLabel}
           </button>
         </footer>

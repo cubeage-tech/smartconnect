@@ -119,7 +119,7 @@ export const Header = ({
           // T.39: phones open the navigation drawer; tablets show/hide the sidebar.
           aria-label={isTablet ? (sidebarHidden ? 'Show sidebar' : 'Hide sidebar') : 'Open navigation'}
           aria-expanded={isTablet ? !sidebarHidden : undefined}
-          className="rounded-lg p-2 text-sidebar-fg-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-fg lg:hidden"
+          className="inline-flex items-center justify-center rounded-lg p-2 text-sidebar-fg-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-fg pointer-coarse:min-h-11 pointer-coarse:min-w-11 lg:hidden"
         >
           <Menu size={18} aria-hidden="true" />
         </button>
@@ -145,7 +145,7 @@ export const Header = ({
           onClick={() => window.dispatchEvent(new Event('smartconnect:open-palette'))}
           // QA L24: a keyboard-shortcut button means nothing on a phone (and was a
           // 31×27 tap target next to the search field); shown from tablet width up.
-          className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-medium text-sidebar-fg-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-fg md:flex"
+          className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 justify-center text-[13px] font-medium text-sidebar-fg-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-fg md:flex"
           title="Search and jump to anything (Ctrl+K)"
           aria-label="Search and jump to anything (Ctrl+K)"
         >
@@ -156,7 +156,7 @@ export const Header = ({
           <button
             onClick={() => setShowInviteModal(true)}
             type="button"
-            className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-sidebar-fg-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-fg sm:flex"
+            className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 justify-center text-[13px] font-medium text-sidebar-fg-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-fg sm:flex"
             title="Invite people to this workspace"
             aria-label="Invite People"
           >
@@ -173,7 +173,7 @@ export const Header = ({
           aria-label="Account menu"
           aria-haspopup="true"
           aria-expanded={isDropdownOpen}
-          className="rounded-lg p-1 transition-colors hover:bg-sidebar-hover"
+          className="rounded-lg p-1 transition-colors hover:bg-sidebar-hover pointer-coarse:p-2"
         >
           <span className="relative block">
             <Avatar name={myName} userId={user?.id} size="sm" />
@@ -182,7 +182,7 @@ export const Header = ({
         </button>
 
         {isDropdownOpen && (
-          <div className="absolute right-0 top-11 z-50 w-[300px] overflow-hidden rounded-xl border border-line bg-surface text-fg shadow-xl animate-pop-in origin-top-right" role="menu" aria-label="Account">
+          <div className="absolute right-0 top-11 z-50 w-[300px] max-h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface text-fg shadow-xl animate-pop-in origin-top-right" role="menu" aria-label="Account">
             <div className="flex items-center gap-3 border-b border-line p-4">
               <Avatar name={myName} userId={user?.id} size="lg" />
               <div className="min-w-0 flex-1">
@@ -205,7 +205,7 @@ export const Header = ({
                   role="menuitemradio"
                   aria-checked={userStatus === option.id}
                   onClick={() => handleStatusChange(option.id)}
-                  className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-surface-tertiary ${userStatus === option.id ? 'font-medium text-fg' : 'text-fg-muted'}`}
+                  className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 pointer-coarse:min-h-11 text-sm transition-colors hover:bg-surface-tertiary ${userStatus === option.id ? 'font-medium text-fg' : 'text-fg-muted'}`}
                 >
                   <span className={`h-2 w-2 rounded-full ${option.dot}`} aria-hidden="true" />
                   {option.label}
@@ -219,7 +219,7 @@ export const Header = ({
                 type="button"
                 role="menuitem"
                 onClick={() => { setShowProfileSettings(true); setIsDropdownOpen(false); }}
-                className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-fg-muted transition-colors hover:bg-surface-tertiary hover:text-fg"
+                className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 pointer-coarse:min-h-11 text-sm text-fg-muted transition-colors hover:bg-surface-tertiary hover:text-fg"
               >
                 <UserIcon size={15} aria-hidden="true" /> Profile & preferences
               </button>
@@ -227,7 +227,7 @@ export const Header = ({
                 type="button"
                 role="menuitem"
                 onClick={() => { setShowSounds(true); setIsDropdownOpen(false); }}
-                className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-fg-muted transition-colors hover:bg-surface-tertiary hover:text-fg"
+                className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 pointer-coarse:min-h-11 text-sm text-fg-muted transition-colors hover:bg-surface-tertiary hover:text-fg"
               >
                 <BellRing size={15} aria-hidden="true" /> Call & notification sounds
               </button>
@@ -235,7 +235,7 @@ export const Header = ({
                 type="button"
                 role="menuitem"
                 onClick={() => { setShowSecurity(true); setIsDropdownOpen(false); }}
-                className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-fg-muted transition-colors hover:bg-surface-tertiary hover:text-fg"
+                className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 pointer-coarse:min-h-11 text-sm text-fg-muted transition-colors hover:bg-surface-tertiary hover:text-fg"
               >
                 <ShieldCheck size={15} aria-hidden="true" /> Password & security
               </button>
@@ -248,7 +248,7 @@ export const Header = ({
                       type="button"
                       aria-pressed={themePref === option}
                       onClick={() => chooseTheme(option)}
-                      className={`rounded-md py-1 text-xs font-medium capitalize transition-colors ${
+                      className={`rounded-md py-1 pointer-coarse:min-h-11 text-xs font-medium capitalize transition-colors ${
                         themePref === option ? 'bg-surface text-fg shadow-sm' : 'text-fg-muted hover:text-fg'
                       }`}
                     >
@@ -267,7 +267,7 @@ export const Header = ({
                   if (logout) logout();
                   setIsDropdownOpen(false);
                 }}
-                className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium text-danger transition-colors hover:bg-danger-soft"
+                className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 pointer-coarse:min-h-11 text-sm font-medium text-danger transition-colors hover:bg-danger-soft"
               >
                 <LogOut size={15} aria-hidden="true" />
                 Sign out

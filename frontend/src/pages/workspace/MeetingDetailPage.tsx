@@ -109,7 +109,7 @@ export const MeetingDetailPage = () => {
     <div className="h-full overflow-y-auto bg-surface-secondary">
       {dialog}
       <div className="mx-auto max-w-3xl p-4 sm:p-8">
-        <Link to={`/${workspaceId}/meetings`} className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-fg-muted hover:text-fg">
+        <Link to={`/${workspaceId}/meetings`} className="mb-4 inline-flex items-center gap-1.5 pointer-coarse:-mt-3 pointer-coarse:mb-1 pointer-coarse:py-3 text-sm font-medium text-fg-muted hover:text-fg">
           <ArrowLeft size={15} aria-hidden="true" /> Meetings
         </Link>
 

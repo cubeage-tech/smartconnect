@@ -251,7 +251,8 @@ export const TeamManagement = () => {
         </p>
       )}
 
-      <section className="bg-surface border border-line rounded-2xl shadow-sm overflow-hidden" aria-label="Team Leads">
+      {/* shrink-0: see UserManagement — the list must make the page scroll, not be clipped. */}
+      <section className="shrink-0 bg-surface border border-line rounded-2xl shadow-sm overflow-hidden" aria-label="Team Leads">
         <div className="px-4 py-3 border-b border-line text-xs font-semibold text-fg-subtle uppercase tracking-wider">
           {loading ? 'Loading Team Leads…' : `${leads.length} Team Lead${leads.length === 1 ? '' : 's'}`}
         </div>

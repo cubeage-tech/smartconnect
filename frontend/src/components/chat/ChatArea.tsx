@@ -117,10 +117,10 @@ const SEND_TIMEOUT_MS = 10_000;
 // No `display` here: callers add `inline-flex`, or `hidden @xl:inline-flex`
 // for the buttons that move into the overflow menu when the column is narrow.
 const HEADER_BUTTON =
-  'items-center justify-center gap-2 h-9 min-w-9 @lg:h-10 @lg:min-w-10 px-2 @3xl:px-3 rounded-lg bg-gray-100 text-gray-700 text-sm font-semibold hover:bg-gray-200 hover:text-gray-900 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
-// P3: composer tool buttons (attach, emoji, voice).
+  'items-center justify-center gap-2 h-9 min-w-9 @lg:h-10 @lg:min-w-10 pointer-coarse:min-h-11 pointer-coarse:min-w-11 px-2 @3xl:px-3 rounded-lg bg-gray-100 text-gray-700 text-sm font-semibold hover:bg-gray-200 hover:text-gray-900 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+// P3: composer tool buttons (attach, emoji, voice). Touch screens: the 44px floor.
 const COMPOSER_BUTTON =
-  'p-1.5 rounded-md text-fg-subtle hover:text-fg hover:bg-surface-tertiary transition-colors disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
+  'inline-flex items-center justify-center p-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-md text-fg-subtle hover:text-fg hover:bg-surface-tertiary transition-colors disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
 // P3: one style for every message action (hover toolbar).
 const ACTION_BUTTON =
   'p-1.5 rounded-md text-fg-muted hover:text-fg hover:bg-surface-tertiary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
@@ -1223,10 +1223,14 @@ export const ChatArea = ({ channel, socket, onlineUsers = [], onStartCall }: Cha
           )}
 
           {/* P3: message actions — a row beneath the message when the column is
-              narrow (touch: tap the message), floating above it when wide. */}
+              narrow, floating above it when wide. Shown on hover (mouse) and on
+              keyboard focus (:focus-visible) of the message or a control in it;
+              touch uses press-and-hold (the action sheet). Not on any focus: a
+              tap's focus used to insert this row mid-tap, the list kept to the
+              bottom moved, and the tap missed (e.g. "1 reply" on a 320×568 phone). */}
           {/* QA L15: hidden while this message is being edited (it overlapped the edit box). */}
           {!isPending(m) && editingId !== m.id && (
-          <div role="toolbar" aria-label="Message actions" className="mt-1.5 w-fit @lg:mt-0 @lg:absolute @lg:-right-1 @lg:-top-5 hidden group-hover:flex group-focus-within:flex items-center gap-0.5 bg-surface border border-line rounded-lg shadow-md p-0.5 z-10 animate-pop-in">
+          <div role="toolbar" aria-label="Message actions" className="mt-1.5 w-fit @lg:mt-0 @lg:absolute @lg:-right-1 @lg:-top-5 hidden group-hover:flex group-focus-visible:flex group-has-[:focus-visible]:flex items-center gap-0.5 bg-surface border border-line rounded-lg shadow-md p-0.5 z-10 animate-pop-in">
             {canReactHere && (
               <button
                 type="button"
@@ -1324,12 +1328,12 @@ export const ChatArea = ({ channel, socket, onlineUsers = [], onStartCall }: Cha
       <div className={`@container flex flex-col h-full min-w-0 flex-1 ${activeThread ? 'border-r border-border-subtle' : ''}`}>
         
         <div className="border-b border-line bg-surface px-3 @lg:px-5 flex items-center justify-between gap-3 shrink-0 h-14 max-md:h-[calc(3.5rem+env(safe-area-inset-top))] max-md:pt-[env(safe-area-inset-top)] max-md:pl-1.5">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2.5 max-md:gap-1.5 min-w-0">
             {/* T.39: phones show the conversation full-screen; back returns to the chat list. */}
             <button
               type="button"
               onClick={() => navigate(`/${workspaceId}/chats`)}
-              className="-mr-1 flex h-10 w-9 shrink-0 items-center justify-center rounded-full text-fg active:bg-surface-tertiary md:hidden"
+              className="-mr-1 flex h-10 w-9 shrink-0 pointer-coarse:-ml-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center justify-center rounded-full text-fg active:bg-surface-tertiary md:hidden"
               aria-label="Back to chats"
             >
               <ChevronLeft size={26} aria-hidden="true" />
@@ -1440,7 +1444,7 @@ export const ChatArea = ({ channel, socket, onlineUsers = [], onStartCall }: Cha
             <button
               type="button"
               onClick={() => onStartCall('video')}
-              className="inline-flex items-center justify-center h-9 w-9 @lg:h-10 @lg:w-10 rounded-lg bg-brand text-on-brand hover:bg-brand-hover shadow-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="inline-flex items-center justify-center h-9 w-9 @lg:h-10 @lg:w-10 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-lg bg-brand text-on-brand hover:bg-brand-hover shadow-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               aria-label="Start video call"
               title="Start video call"
             >
@@ -1609,7 +1613,7 @@ export const ChatArea = ({ channel, socket, onlineUsers = [], onStartCall }: Cha
                 stickToBottomRef.current = true;
                 virtuosoRef.current?.scrollToIndex({ index: 'LAST', behavior: 'smooth' });
               }}
-              className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 rounded-full bg-brand text-on-brand text-xs font-semibold px-4 py-2 shadow-lg hover:opacity-90"
+              className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 rounded-full bg-brand text-on-brand text-xs font-semibold px-4 py-2 pointer-coarse:min-h-11 shadow-lg hover:opacity-90"
             >
               <ArrowDown size={14} aria-hidden="true" /> Jump to latest
             </button>
@@ -1697,7 +1701,7 @@ export const ChatArea = ({ channel, socket, onlineUsers = [], onStartCall }: Cha
                   onMouseDown={(e) => e.preventDefault()}
                   onMouseEnter={() => setMentionIndex(index)}
                   onClick={() => chooseMention(option.username)}
-                  className={`flex items-center gap-2 px-3 py-2 text-sm cursor-pointer ${index === mentionIndex ? 'bg-brand-soft text-fg' : 'text-fg'}`}
+                  className={`flex items-center gap-2 px-3 py-2 pointer-coarse:min-h-11 text-sm cursor-pointer ${index === mentionIndex ? 'bg-brand-soft text-fg' : 'text-fg'}`}
                 >
                   {/* QA H4: the person's name with their @handle (what gets inserted). */}
                   <Avatar name={nameIn(people, option)} userId={option.id} size="xs" />
@@ -1800,7 +1804,7 @@ export const ChatArea = ({ channel, socket, onlineUsers = [], onStartCall }: Cha
                   type="button"
                   onClick={() => setFormattingOpen((v) => !v)}
                   disabled={voiceOpen}
-                  className={`${COMPOSER_BUTTON} md:hidden ${formattingOpen ? '!bg-brand-soft !text-brand' : ''}`}
+                  className={`${COMPOSER_BUTTON} [@media(min-width:768px)_and_(min-height:541px)]:hidden ${formattingOpen ? '!bg-brand-soft !text-brand' : ''}`}
                   aria-label={formattingOpen ? 'Hide formatting' : 'Show formatting'}
                   aria-pressed={formattingOpen}
                 >
@@ -1825,7 +1829,7 @@ export const ChatArea = ({ channel, socket, onlineUsers = [], onStartCall }: Cha
                 onClick={(e) => handleSend(e)}
                 disabled={(!content.trim() && uploads.ready.length === 0) || voiceOpen || uploads.busy}
                 title="Send (Enter) · New line (Shift+Enter)"
-                className={`h-8 px-3 rounded-lg font-semibold text-[13px] transition-colors flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+                className={`h-8 px-3 pointer-coarse:min-h-11 rounded-lg font-semibold text-[13px] transition-colors flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                   (content.trim() || uploads.ready.length > 0) && !uploads.busy
                     ? 'bg-brand hover:bg-brand-hover text-on-brand'
                     : 'bg-surface-tertiary text-fg-subtle cursor-not-allowed'

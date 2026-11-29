@@ -160,7 +160,7 @@ export const AuthForm = ({ startOnSignup = false, presetEmail, startInAdminMode 
   const isSignup = !isAdminMode && !isLogin;
   const strength = isSignup && password ? passwordStrength(password) : null;
   const fieldClass =
-    'block h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-fg outline-none transition-colors placeholder:text-fg-subtle focus:border-brand disabled:cursor-not-allowed disabled:bg-surface-tertiary disabled:text-fg-muted aria-[invalid=true]:border-danger';
+    'block h-10 pointer-coarse:h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-fg outline-none transition-colors placeholder:text-fg-subtle focus:border-brand disabled:cursor-not-allowed disabled:bg-surface-tertiary disabled:text-fg-muted aria-[invalid=true]:border-danger';
   const errorOf = (field: keyof SignupInput) => fieldErrors[field];
   const describedBy = (field: keyof SignupInput, ...more: (string | false)[]) =>
     [errorOf(field) && `${FIELD_IDS[field]}-error`, ...more].filter(Boolean).join(' ') || undefined;
@@ -213,8 +213,8 @@ export const AuthForm = ({ startOnSignup = false, presetEmail, startInAdminMode 
 
           {!isAdminMode && !resetting && (
             <div role="tablist" aria-label="Sign in or sign up" className="mb-7 grid grid-cols-2 gap-1 rounded-lg bg-surface-tertiary p-1">
-              <button type="button" role="tab" aria-selected={isLogin} onClick={() => switchMode(true)} className={`rounded-md py-1.5 text-sm font-medium transition-colors ${isLogin ? 'bg-surface text-fg shadow-sm' : 'text-fg-muted hover:text-fg'}`}>Login</button>
-              <button type="button" role="tab" aria-selected={!isLogin} onClick={() => switchMode(false)} className={`rounded-md py-1.5 text-sm font-medium transition-colors ${!isLogin ? 'bg-surface text-fg shadow-sm' : 'text-fg-muted hover:text-fg'}`}>Sign Up</button>
+              <button type="button" role="tab" aria-selected={isLogin} onClick={() => switchMode(true)} className={`rounded-md py-1.5 pointer-coarse:min-h-11 text-sm font-medium transition-colors ${isLogin ? 'bg-surface text-fg shadow-sm' : 'text-fg-muted hover:text-fg'}`}>Login</button>
+              <button type="button" role="tab" aria-selected={!isLogin} onClick={() => switchMode(false)} className={`rounded-md py-1.5 pointer-coarse:min-h-11 text-sm font-medium transition-colors ${!isLogin ? 'bg-surface text-fg shadow-sm' : 'text-fg-muted hover:text-fg'}`}>Sign Up</button>
             </div>
           )}
 
@@ -271,7 +271,7 @@ export const AuthForm = ({ startOnSignup = false, presetEmail, startInAdminMode 
               <button
                 disabled={loading}
                 type="submit"
-                className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-brand text-sm font-semibold text-on-brand transition-colors hover:bg-brand-hover active:scale-[0.99] disabled:opacity-70"
+                className="mt-2 flex h-10 pointer-coarse:h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand text-sm font-semibold text-on-brand transition-colors hover:bg-brand-hover active:scale-[0.99] disabled:opacity-70"
               >
                 {loading ? <Loader2 size={16} className="animate-spin" aria-label="Working" /> : 'Send reset link'}
               </button>
@@ -325,7 +325,7 @@ export const AuthForm = ({ startOnSignup = false, presetEmail, startInAdminMode 
               <div className="mb-1.5 flex items-center justify-between">
                 <label htmlFor="auth-password" className="block text-xs font-medium text-fg-muted">Password</label>
                 {isLogin && !isAdminMode && (
-                  <button type="button" onClick={openReset} disabled={loading} className="text-xs font-medium text-brand hover:text-brand-hover disabled:opacity-60">
+                  <button type="button" onClick={openReset} disabled={loading} className="text-xs font-medium text-brand hover:text-brand-hover disabled:opacity-60 pointer-coarse:-my-3.5 pointer-coarse:py-3.5">
                     Forgot password?
                   </button>
                 )}
@@ -340,7 +340,7 @@ export const AuthForm = ({ startOnSignup = false, presetEmail, startInAdminMode 
                   onChange={edit('password', setPassword)}
                   aria-invalid={!!errorOf('password')}
                   aria-describedby={describedBy('password', isSignup && 'auth-password-hint')}
-                  className={`${fieldClass} pr-10`}
+                  className={`${fieldClass} pr-10 pointer-coarse:pr-12`}
                   placeholder={isSignup ? 'Create a password' : 'Enter your password'}
                 />
                 <button
@@ -348,7 +348,7 @@ export const AuthForm = ({ startOnSignup = false, presetEmail, startInAdminMode 
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   aria-pressed={showPassword}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-fg-subtle transition-colors hover:text-fg"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center rounded-md p-1.5 pointer-coarse:right-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-fg-subtle transition-colors hover:text-fg"
                 >
                   {showPassword ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
                 </button>
@@ -377,7 +377,7 @@ export const AuthForm = ({ startOnSignup = false, presetEmail, startInAdminMode 
                     onChange={edit('confirmPassword', setConfirmPassword)}
                     aria-invalid={!!errorOf('confirmPassword')}
                     aria-describedby={describedBy('confirmPassword')}
-                    className={`${fieldClass} pr-10`}
+                    className={`${fieldClass} pr-10 pointer-coarse:pr-12`}
                     placeholder="Repeat your password"
                   />
                   {/* QA L6: the confirmation can be shown too. */}
@@ -386,7 +386,7 @@ export const AuthForm = ({ startOnSignup = false, presetEmail, startInAdminMode 
                     onClick={() => setShowConfirm(!showConfirm)}
                     aria-label={showConfirm ? 'Hide password confirmation' : 'Show password confirmation'}
                     aria-pressed={showConfirm}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-fg-subtle transition-colors hover:text-fg"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center rounded-md p-1.5 pointer-coarse:right-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-fg-subtle transition-colors hover:text-fg"
                   >
                     {showConfirm ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
                   </button>
@@ -398,7 +398,7 @@ export const AuthForm = ({ startOnSignup = false, presetEmail, startInAdminMode 
             <button
               disabled={loading}
               type="submit"
-              className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-brand text-sm font-semibold text-on-brand transition-colors hover:bg-brand-hover active:scale-[0.99] disabled:opacity-70"
+              className="mt-2 flex h-10 pointer-coarse:h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand text-sm font-semibold text-on-brand transition-colors hover:bg-brand-hover active:scale-[0.99] disabled:opacity-70"
             >
               {loading ? <Loader2 size={16} className="animate-spin" aria-label="Working" /> : <>{isAdminMode || isLogin ? 'Sign In' : 'Create Account'} {isAdminMode ? <Lock size={14} aria-hidden="true" /> : <ArrowRight size={15} aria-hidden="true" />}</>}
             </button>
@@ -409,14 +409,14 @@ export const AuthForm = ({ startOnSignup = false, presetEmail, startInAdminMode 
             <p className="mt-5 text-center text-sm text-fg-muted">
               {/* Labels avoid "Sign In" / "Create Account": the submit button is the only control with those names. */}
               {isLogin ? 'New to SmartConnect?' : 'Already have an account?'}{' '}
-              <button type="button" onClick={() => switchMode(!isLogin)} className="font-medium text-brand hover:text-brand-hover">
+              <button type="button" onClick={() => switchMode(!isLogin)} className="font-medium text-brand hover:text-brand-hover pointer-coarse:-my-3 pointer-coarse:py-3">
                 {isLogin ? 'Sign up for free' : 'Log in instead'}
               </button>
             </p>
           )}
 
           <div className="mt-8 border-t border-line pt-5 text-center">
-            <button type="button" onClick={toggleAdminMode} className="text-xs font-medium text-fg-subtle transition-colors hover:text-fg">
+            <button type="button" onClick={toggleAdminMode} className="text-xs font-medium text-fg-subtle transition-colors pointer-coarse:-my-3.5 pointer-coarse:py-3.5 hover:text-fg">
               {/* Labels avoid the words "Sign In": the submit button is the only control with that name. */}
               {isAdminMode ? '← Use a regular account' : 'Administrator console'}
             </button>

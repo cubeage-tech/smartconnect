@@ -87,4 +87,4 @@ export const AssigneeAvatar = ({ user, size = 'xs' }: { user: UserRef | null; si
 
 /** Native select styled like the other controls. */
 export const selectClass =
-  'h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-sm text-fg outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand-muted disabled:bg-surface-secondary disabled:text-fg-subtle';
+  'h-9 pointer-coarse:h-11 w-full rounded-lg border border-line bg-surface px-2.5 text-sm text-fg outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand-muted disabled:bg-surface-secondary disabled:text-fg-subtle';

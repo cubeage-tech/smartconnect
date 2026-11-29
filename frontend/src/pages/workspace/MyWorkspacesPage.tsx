@@ -44,8 +44,8 @@ export const MyWorkspacesPage = () => {
             return (
               <article key={w.id} aria-label={w.name} className="bg-surface border border-line rounded-2xl p-5 flex flex-col gap-3 shadow-sm">
                 <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-base font-bold text-fg truncate">{w.name}</h2>
-                  <Badge tone="brand">{w.isOwner ? 'Owner' : 'Admin'}</Badge>
+                  <h2 className="min-w-0 truncate text-base font-bold text-fg">{w.name}</h2>
+                  <Badge tone="brand" className="shrink-0">{w.isOwner ? 'Owner' : 'Admin'}</Badge>
                 </div>
                 {w.description && <p className="text-sm text-fg-muted line-clamp-2">{w.description}</p>}
                 <p className="text-xs text-fg-subtle flex items-center gap-1.5">
@@ -54,13 +54,13 @@ export const MyWorkspacesPage = () => {
                   {w.organization && !w.organization.isDefault ? ` · ${w.organization.name}` : ''}
                 </p>
                 <div className="flex gap-2 mt-auto pt-1">
-                  <Link to={`/${w.id}`} className="inline-flex items-center h-8 px-3 rounded-lg border border-line text-xs font-semibold text-fg hover:bg-surface-secondary">
+                  <Link to={`/${w.id}`} className="inline-flex items-center h-8 pointer-coarse:h-11 px-3 rounded-lg border border-line text-xs font-semibold text-fg hover:bg-surface-secondary">
                     Open
                   </Link>
                   <Link
                     to={`/${w.id}/settings?tab=members`}
                     aria-label={`Manage ${w.name}`}
-                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-brand text-white text-xs font-semibold"
+                    className="inline-flex items-center gap-1.5 h-8 pointer-coarse:h-11 px-3 rounded-lg bg-brand text-white text-xs font-semibold"
                   >
                     <Settings size={13} aria-hidden="true" /> Manage
                   </Link>

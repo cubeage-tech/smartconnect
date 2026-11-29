@@ -56,7 +56,7 @@ export const CallsPage = () => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Find a person or channel"
-            className="h-10 w-full rounded-xl border border-line bg-surface-secondary pl-9 pr-3 text-[15px] text-fg outline-none placeholder:text-fg-subtle focus:border-brand focus:ring-2 focus:ring-brand-muted"
+            className="h-10 pointer-coarse:h-11 w-full rounded-xl border border-line bg-surface-secondary pl-9 pr-3 text-[15px] text-fg outline-none placeholder:text-fg-subtle focus:border-brand focus:ring-2 focus:ring-brand-muted"
           />
         </label>
       </div>

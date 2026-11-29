@@ -34,7 +34,7 @@ export const PageFrame = ({ title, eyebrow, crumbs = [], badges, actions, childr
                 <li key={`${crumb.label}-${index}`} className="flex items-center gap-1 min-w-0">
                   {index > 0 && <ChevronRight size={12} aria-hidden="true" className="text-fg-subtle shrink-0" />}
                   {crumb.to ? (
-                    <Link to={crumb.to} className={`truncate hover:text-brand hover:underline rounded ${focusRing}`}>
+                    <Link to={crumb.to} className={`truncate hover:text-brand hover:underline rounded pointer-coarse:-mx-1.5 pointer-coarse:-my-3.5 pointer-coarse:min-w-11 pointer-coarse:px-1.5 pointer-coarse:py-3.5 ${focusRing}`}>
                       {crumb.label}
                     </Link>
                   ) : (

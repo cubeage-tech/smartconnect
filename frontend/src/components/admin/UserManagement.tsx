@@ -138,7 +138,7 @@ const CreateUserModal = ({ onClose, onCreated }: { onClose: () => void; onCreate
           <select
             value={form.status}
             onChange={(e) => set('status')(e.target.value)}
-            className="w-full h-10 rounded-xl border border-line bg-surface text-fg text-sm px-3"
+            className="w-full h-10 pointer-coarse:h-11 rounded-xl border border-line bg-surface text-fg text-sm px-3"
           >
             <option value="ACTIVE">Active — can sign in now</option>
             <option value="SUSPENDED">Suspended — cannot sign in yet</option>
@@ -432,7 +432,7 @@ export const UserManagement = () => {
         </label>
         <label className="sm:w-52">
           <span className="sr-only">Filter by status</span>
-          <select value={status} onChange={(e) => setStatus(e.target.value as AccountStatus | '')} className="w-full h-10 rounded-xl border border-line bg-surface text-fg text-sm px-3">
+          <select value={status} onChange={(e) => setStatus(e.target.value as AccountStatus | '')} className="w-full h-10 pointer-coarse:h-11 rounded-xl border border-line bg-surface text-fg text-sm px-3">
             {STATUS_FILTERS.map((f) => (
               <option key={f.value} value={f.value}>{f.label}</option>
             ))}
@@ -440,7 +440,8 @@ export const UserManagement = () => {
         </label>
       </div>
 
-      <section className="bg-surface border border-line rounded-2xl shadow-sm overflow-hidden" aria-label="Accounts">
+      {/* shrink-0: in this scrolling column an overflow-hidden card could otherwise shrink to the space left and clip its rows (133 of 3928px on a 320×568 phone). */}
+      <section className="shrink-0 bg-surface border border-line rounded-2xl shadow-sm overflow-hidden" aria-label="Accounts">
         <div className="px-4 py-3 border-b border-line text-xs font-semibold text-fg-subtle uppercase tracking-wider">{summary}</div>
         {loadError ? (
           <ErrorState message={loadError} onRetry={() => load(false)} />
@@ -464,7 +465,7 @@ export const UserManagement = () => {
                     <Avatar name={u.displayName || u.username} userId={u.id} size="lg" />
                     <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full ring-2 ring-surface ${presence.dot}`} title={presence.label} />
                   </div>
-                  <button type="button" onClick={() => setViewing(u.id)} className="min-w-0 flex-1 text-left rounded-lg">
+                  <button type="button" onClick={() => setViewing(u.id)} className="min-w-0 flex-1 text-left rounded-lg pointer-coarse:min-h-11">
                     <span className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-semibold text-fg truncate">{u.displayName || u.username}</span>
                       {u.displayName && <span className="text-xs text-fg-subtle">@{u.username}</span>}
@@ -484,7 +485,7 @@ export const UserManagement = () => {
                       items={menuFor(u)}
                       trigger={<MoreVertical size={16} aria-hidden="true" />}
                       align="right"
-                      triggerClassName={`p-2 rounded-lg text-fg-muted hover:text-fg hover:bg-surface-tertiary ${busyId === u.id ? 'opacity-50 pointer-events-none' : ''}`}
+                      triggerClassName={`inline-flex items-center justify-center p-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-lg text-fg-muted hover:text-fg hover:bg-surface-tertiary ${busyId === u.id ? 'opacity-50 pointer-events-none' : ''}`}
                     />
                   )}
                 </li>

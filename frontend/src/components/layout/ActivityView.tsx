@@ -76,7 +76,9 @@ export const ActivityView = ({ onOpen }: ActivityViewProps) => {
 
   return (
     <div className="flex-1 flex flex-col h-full bg-surface">
-      <div className="h-16 border-b border-line flex items-center justify-between gap-3 px-6 shrink-0 bg-surface">
+      {/* A minimum (not fixed) height: on phones the description wraps and the buttons
+          move to their own row instead of the title being pushed up under the tabs. */}
+      <div className="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line bg-surface px-4 py-3 md:px-6">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-fg tracking-tight">Activity</h1>
           <p className="text-xs text-fg-muted">Mentions of you and replies to your threads in this workspace</p>
@@ -123,14 +125,14 @@ export const ActivityView = ({ onOpen }: ActivityViewProps) => {
                       {n.message.sender.username[0]}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5 text-xs text-fg-muted">
+                      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-fg-muted">
                         {n.type === 'MENTION' ? <AtSign size={12} aria-hidden="true" /> : <MessageSquareReply size={12} aria-hidden="true" />}
                         {/* Explicit spaces: flex gaps don't put any in the accessible text. */}
                         <span className="font-semibold text-fg">{n.message.sender.username}</span>{' '}
                         <span>{n.type === 'MENTION' ? 'mentioned you in' : 'replied to your thread in'}</span>{' '}
-                        <span className="font-semibold text-fg truncate">{conversationLabel(n.channel)}</span>{' '}
+                        <span className="max-w-full truncate font-semibold text-fg">{conversationLabel(n.channel)}</span>{' '}
                         <span aria-hidden="true">·</span>{' '}
-                        <time dateTime={n.createdAt}>{formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}</time>
+                        <time dateTime={n.createdAt} className="whitespace-nowrap">{formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}</time>
                         {!n.isRead && <span className="sr-only"> (unread)</span>}
                       </span>
                       <span className="block mt-1 text-sm text-fg break-words">{n.message.preview}</span>

@@ -96,7 +96,7 @@ export const AuditLogViewer = () => {
   };
 
   return (
-    <div className="p-8 h-full flex flex-col bg-gray-50">
+    <div className="p-4 sm:p-8 h-full flex flex-col bg-gray-50">
       {/* QA L42 / L43: the shared header; the log covers the whole company, not one workspace. */}
       <AdminPageHeader title="Audit Logs" description="A permanent record of every administrative action across the company." />
 
@@ -109,14 +109,14 @@ export const AuditLogViewer = () => {
             placeholder="Search details or people…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
+            className="w-full pointer-coarse:min-h-11 rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
           />
         </div>
         <select
           aria-label="Filter by action"
           value={action}
           onChange={(e) => setAction(e.target.value)}
-          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-violet-500"
+          className="pointer-coarse:min-h-11 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-violet-500"
         >
           <option value="">All actions</option>
           {actions.map((a) => (
@@ -146,11 +146,13 @@ export const AuditLogViewer = () => {
           ) : (
             <div className="divide-y divide-gray-100">
               {logs.map((log) => (
-                <div key={log.id} className="px-6 py-4 flex items-start gap-4 hover:bg-gray-50 transition-colors">
-                  <Avatar name={log.actor.username} userId={log.actor.id} size="md" className="mt-0.5" />
-                  <div className="min-w-0 flex-1">
+                // Phones: the time goes under the details (it used to keep its own column,
+                // squeezing the details to a few words a line and overlapping long names).
+                <div key={log.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 px-4 py-4 transition-colors hover:bg-gray-50 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-4 sm:px-6">
+                  <Avatar name={log.actor.username} userId={log.actor.id} size="md" className="mt-0.5 row-span-2 sm:row-span-1" />
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <span className="text-sm font-bold text-gray-900">{log.actor.username}</span>
+                      <span className="min-w-0 text-sm font-bold text-gray-900 [overflow-wrap:anywhere]">{log.actor.username}</span>
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider border ${ACTION_BADGE_STYLES[log.action] ?? 'bg-gray-100 text-gray-700 border-gray-200'}`}
                       >
@@ -159,7 +161,7 @@ export const AuditLogViewer = () => {
                     </div>
                     <p className="text-sm text-gray-600 break-words">{readableDetails(log)}</p>
                   </div>
-                  <div className="text-xs text-gray-400 font-medium shrink-0 whitespace-nowrap mt-1">
+                  <div className="col-start-2 text-xs font-medium whitespace-nowrap text-gray-400 sm:col-start-3 sm:row-start-1 sm:mt-1">
                     {new Date(log.createdAt).toLocaleString(undefined, {
                       month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
                     })}
@@ -175,7 +177,7 @@ export const AuditLogViewer = () => {
             <button
               onClick={handleLoadMore}
               disabled={loadingMore}
-              className="px-5 py-2 text-sm font-bold text-violet-600 hover:bg-violet-50 rounded-lg transition-all disabled:opacity-50 flex items-center gap-2"
+              className="px-5 py-2 pointer-coarse:min-h-11 text-sm font-bold text-violet-600 hover:bg-violet-50 rounded-lg transition-all disabled:opacity-50 flex items-center gap-2"
             >
               {loadingMore && <Loader2 size={14} className="animate-spin" />}
               Load More

@@ -12,6 +12,7 @@ import { InviteMemberModal } from './InviteMemberModal';
 import { PeopleDirectory } from '../people/PeopleDirectory';
 import { InvitationsPanel } from '../workspaceAdmin/InvitationsPanel';
 import { JoinRequestsPanel } from '../workspaceAdmin/JoinRequestsPanel';
+import { ScrollStrip } from '../ui/ScrollStrip';
 
 // F1 removed the "User Groups" and "External" tabs (they only ever showed a
 // "nothing here yet" placeholder). Invitations / Join Requests are management
@@ -122,7 +123,7 @@ export const Directory = ({ onChannelJoined, onlineUsers = [], onSelectUser }: {
         {currentTab === 'People' && canManageInvitations && (
           <button
             onClick={() => setIsInviteModalOpen(true)}
-            className="bg-violet-600 hover:bg-violet-700 text-white font-medium px-4 py-2 rounded-lg shadow-sm flex items-center gap-2 text-sm transition-colors active:scale-95"
+            className="bg-violet-600 hover:bg-violet-700 text-white font-medium px-4 py-2 pointer-coarse:min-h-11 rounded-lg shadow-sm flex items-center gap-2 text-sm transition-colors active:scale-95"
           >
             <UserPlus size={16} />
             Invite Members
@@ -134,30 +135,33 @@ export const Directory = ({ onChannelJoined, onlineUsers = [], onSelectUser }: {
         {/* Tabs Bar */}
         <div className="px-4 md:px-6 border-b border-gray-100 bg-white sticky top-0 z-10">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-6 overflow-x-auto no-scrollbar scroll-smooth">
-              {visibleTabs.map((tab) => (
-                <button
-                  key={tab}
-                  onClick={() => setActiveTab(tab)}
-                  className={`py-3.5 text-[13px] font-bold border-b-2 transition-all relative whitespace-nowrap ${currentTab === tab
-                      ? 'border-brand text-gray-900'
-                      : 'border-transparent text-gray-500 hover:text-gray-900'
-                    }`}
-                >
-                  {tab}
-                  {tab === 'Invitations' && pendingInvites > 0 && (
-                    <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-gray-100 text-[10px] text-gray-500 font-semibold">{pendingInvites}</span>
-                  )}
-                  {tab === 'Join Requests' && pendingRequests > 0 && (
-                    <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-[10px] text-amber-700 font-semibold">{pendingRequests}</span>
-                  )}
-                </button>
-              ))}
-            </div>
+            <ScrollStrip activeKey={currentTab} activeSelector="[data-active]">
+              <div className="flex items-center gap-6">
+                {visibleTabs.map((tab) => (
+                  <button
+                    key={tab}
+                    data-active={currentTab === tab || undefined}
+                    onClick={() => setActiveTab(tab)}
+                    className={`py-3.5 text-[13px] font-bold border-b-2 transition-all relative whitespace-nowrap ${currentTab === tab
+                        ? 'border-brand text-gray-900'
+                        : 'border-transparent text-gray-500 hover:text-gray-900'
+                      }`}
+                  >
+                    {tab}
+                    {tab === 'Invitations' && pendingInvites > 0 && (
+                      <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-gray-100 text-[10px] text-gray-500 font-semibold">{pendingInvites}</span>
+                    )}
+                    {tab === 'Join Requests' && pendingRequests > 0 && (
+                      <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-[10px] text-amber-700 font-semibold">{pendingRequests}</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </ScrollStrip>
 
             <div className="hidden sm:flex items-center gap-2 py-2">
-              <button onClick={() => setViewMode('grid')} className={`p-1.5 rounded transition-colors ${viewMode === 'grid' ? 'bg-gray-100 text-gray-900' : 'text-gray-400 hover:text-gray-600'}`}><Grid size={16} /></button>
-              <button onClick={() => setViewMode('list')} className={`p-1.5 rounded transition-colors ${viewMode === 'list' ? 'bg-gray-100 text-gray-900' : 'text-gray-400 hover:text-gray-600'}`}><ListIcon size={16} /></button>
+              <button type="button" onClick={() => setViewMode('grid')} aria-label="Grid view" title="Grid view" aria-pressed={viewMode === 'grid'} className={`inline-flex items-center justify-center p-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded transition-colors ${viewMode === 'grid' ? 'bg-gray-100 text-gray-900' : 'text-gray-400 hover:text-gray-600'}`}><Grid size={16} aria-hidden="true" /></button>
+              <button type="button" onClick={() => setViewMode('list')} aria-label="List view" title="List view" aria-pressed={viewMode === 'list'} className={`inline-flex items-center justify-center p-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded transition-colors ${viewMode === 'list' ? 'bg-gray-100 text-gray-900' : 'text-gray-400 hover:text-gray-600'}`}><ListIcon size={16} aria-hidden="true" /></button>
             </div>
           </div>
         </div>
@@ -192,7 +196,7 @@ export const Directory = ({ onChannelJoined, onlineUsers = [], onSelectUser }: {
           <div className="flex flex-col sm:flex-row gap-3 mb-8">
             <div className="flex-1 relative group">
               <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-brand transition-colors" />
-              <input type="text" placeholder="Filter channels by name..." aria-label="Filter channels" value={search} onChange={(e) => setSearch(e.target.value)} className="w-full bg-white border border-gray-200 rounded-xl py-2.5 pl-11 pr-4 text-[13px] font-medium outline-none focus:ring-2 focus:ring-brand/10 focus:border-brand transition-all shadow-sm" />
+              <input type="text" placeholder="Filter channels by name..." aria-label="Filter channels" value={search} onChange={(e) => setSearch(e.target.value)} className="w-full pointer-coarse:min-h-11 bg-white border border-gray-200 rounded-xl py-2.5 pl-11 pr-4 text-[13px] font-medium outline-none focus:ring-2 focus:ring-brand/10 focus:border-brand transition-all shadow-sm" />
             </div>
             <button onClick={() => setShowFilters(!showFilters)} className={`px-4 py-2.5 rounded-xl border flex items-center justify-center gap-2 text-[13px] font-bold transition-all ${showFilters ? 'bg-gray-100 border-gray-300 text-gray-900 shadow-inner' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
               <Filter size={16} /> Filter
@@ -206,11 +210,11 @@ export const Directory = ({ onChannelJoined, onlineUsers = [], onSelectUser }: {
                 <div className="p-5 border border-gray-200 rounded-xl bg-gray-50/50 flex flex-wrap gap-4">
                   <div className="flex flex-col gap-1.5">
                     <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest">Status</label>
-                    <select className="bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-bold outline-none focus:border-brand"><option>All Members</option><option>Online Only</option><option>Away</option></select>
+                    <select className="pointer-coarse:min-h-11 bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-bold outline-none focus:border-brand"><option>All Members</option><option>Online Only</option><option>Away</option></select>
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest">Sort By</label>
-                    <select className="bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-bold outline-none focus:border-brand"><option>A-Z</option><option>Newest Members</option></select>
+                    <select className="pointer-coarse:min-h-11 bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-bold outline-none focus:border-brand"><option>A-Z</option><option>Newest Members</option></select>
                   </div>
                 </div>
               </motion.div>

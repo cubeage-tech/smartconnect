@@ -268,7 +268,7 @@ export const ThreadPanel = ({ messageId, channelId, channelName, socket, onClose
           <h3 className="font-bold text-lg text-gray-900">Thread</h3>
           <p className="text-xs text-gray-500">#{channelName}</p>
         </div>
-        <button onClick={onClose} aria-label="Close thread" className="p-2 hover:bg-gray-100 rounded-xl transition text-gray-500">
+        <button onClick={onClose} aria-label="Close thread" className="inline-flex items-center justify-center p-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 hover:bg-gray-100 rounded-xl transition text-gray-500">
           <X size={20} />
         </button>
       </div>
@@ -313,7 +313,7 @@ export const ThreadPanel = ({ messageId, channelId, channelName, socket, onClose
             <button
               onClick={handleSend}
               disabled={!content.trim()}
-              className={`px-4 py-1.5 rounded-lg font-semibold text-sm transition flex items-center gap-1.5 ${
+              className={`px-4 py-1.5 pointer-coarse:min-h-11 rounded-lg font-semibold text-sm transition flex items-center gap-1.5 ${
                 content.trim() ? 'bg-violet-600 text-white hover:bg-violet-700' : 'bg-gray-200 text-gray-400'
               }`}
             >

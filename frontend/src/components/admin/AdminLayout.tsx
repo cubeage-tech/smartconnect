@@ -74,7 +74,7 @@ export const AdminLayout = () => {
   const allItems = groups.flatMap((g) => g.items);
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-surface-secondary font-sans text-fg md:flex-row">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-surface-secondary pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] font-sans text-fg md:flex-row">
       {/* Sidebar (desktop) */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-line bg-surface md:flex" aria-label="Administration">
         <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-line px-4">
@@ -99,7 +99,7 @@ export const AdminLayout = () => {
                     type="button"
                     onClick={() => setActiveTab(item.id)}
                     aria-current={active ? 'page' : undefined}
-                    className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] transition-colors ${
+                    className={`flex w-full items-center gap-2.5 rounded-md pointer-coarse:min-h-11 px-2.5 py-1.5 text-[13px] transition-colors ${
                       active ? 'bg-brand-soft font-medium text-brand' : 'text-fg-muted hover:bg-surface-tertiary hover:text-fg'
                     }`}
                   >
@@ -117,7 +117,7 @@ export const AdminLayout = () => {
           <button
             type="button"
             onClick={logout}
-            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium text-danger transition-colors hover:bg-danger-soft"
+            className="flex w-full items-center gap-2.5 rounded-md pointer-coarse:min-h-11 px-2.5 py-1.5 text-[13px] font-medium text-danger transition-colors hover:bg-danger-soft"
           >
             <LogOut size={16} aria-hidden="true" /> Sign out
           </button>
@@ -138,7 +138,7 @@ export const AdminLayout = () => {
             onClick={logout}
             aria-label="Sign out"
             title="Sign out"
-            className="flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-danger hover:bg-danger-soft"
+            className="flex min-h-8 pointer-coarse:min-h-11 shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-danger hover:bg-danger-soft"
           >
             <LogOut size={14} aria-hidden="true" /> <span className="max-[359px]:hidden">Sign out</span>
           </button>

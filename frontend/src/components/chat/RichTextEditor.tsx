@@ -19,6 +19,7 @@ import {
   Underline as UnderlineIcon,
 } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { FormattingAction, FormattingMenu } from './FormattingMenu';
 
 export interface RichTextEditorHandle {
   getHTML: () => string;
@@ -51,7 +52,7 @@ interface RichTextEditorProps {
    * phone keyboard) and the Send button sends. Ctrl/⌘+Enter always sends.
    */
   enterSends?: boolean;
-  /** T.39: hide the formatting toolbar below 768px (the composer's "Aa" button shows it). */
+  /** T.39: hide the formatting toolbar below 768px or 540px tall (the composer's "Aa" button shows it). */
   formattingHiddenOnPhone?: boolean;
   /** P2: files pasted into the editor (images/screenshots) — the composer attaches them. */
   onPasteFiles?: (files: File[]) => void;
@@ -80,21 +81,36 @@ const mentionAtCursor = (editor: NonNullable<ReturnType<typeof useEditor>>) => {
 
 const LINK_PROTOCOLS = /^(https?:\/\/|mailto:)/i;
 
+/**
+ * Touch screens get 44px formatting controls, so not all 15 fit: each control
+ * has a tier. 1: always inline. 2: inline unless the toolbar is narrower than
+ * 24rem (phones, the thread panel). 3: in "More formatting" on touch screens.
+ * Mouse layouts keep every control inline at their compact size.
+ */
+type Tier = 1 | 2 | 3;
+const TIER_CLASS: Record<Tier, string> = { 1: '', 2: 'pointer-coarse:@max-sm:hidden', 3: 'pointer-coarse:hidden' };
+
 const ToolbarButton = ({
   active = false,
   onClick,
   label,
   shortcut,
+  format,
+  tier = 1,
   children,
 }: {
   active?: boolean;
   onClick: () => void;
   label: string;
   shortcut?: string;
+  /** Lets "More formatting" offer this control while it is hidden. */
+  format: string;
+  tier?: Tier;
   children: React.ReactNode;
 }) => (
   <button
     type="button"
+    data-format={format}
     // Clicking a toolbar button would otherwise blur the editor and collapse
     // the text selection *before* the click handler runs — preventDefault on
     // mousedown keeps focus (and the selection) in the editor throughout.
@@ -103,15 +119,15 @@ const ToolbarButton = ({
     title={shortcut ? `${label} (${shortcut})` : label}
     aria-label={label}
     aria-pressed={active}
-    className={`p-1.5 rounded-md transition-colors shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${
+    className={`inline-flex items-center justify-center p-1.5 rounded-md transition-colors shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${
       active ? 'bg-brand-muted text-brand' : 'text-fg-subtle hover:bg-surface-tertiary hover:text-fg'
-    }`}
+    } ${TIER_CLASS[tier]}`}
   >
     {children}
   </button>
 );
 
-const Divider = () => <span aria-hidden="true" className="w-px h-4 bg-line mx-1 shrink-0" />;
+const Divider = ({ className = '' }: { className?: string }) => <span aria-hidden="true" className={`w-px h-4 bg-line mx-1 shrink-0 ${className}`} />;
 
 export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(
   ({ placeholder, initialContent = '', autoFocus, compact, onChangeContent, onSubmit, enterSends = true, formattingHiddenOnPhone = false, onPasteFiles, onMentionQuery, onMentionKey }, ref) => {
@@ -141,6 +157,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
       onMentionQueryRef.current(query);
     };
     const [linkDraft, setLinkDraft] = useState<string | null>(null);
+    const toolbarRef = useRef<HTMLDivElement>(null);
 
     const editor = useEditor({
       extensions: [
@@ -248,6 +265,20 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
     if (!editor || !state) return null;
     const size = compact ? 13 : 15;
     const chain = () => editor.chain().focus();
+    const openLink = () => setLinkDraft(editor.getAttributes('link').href ?? '');
+    // What "More formatting" can offer (it lists the ones the toolbar is hiding).
+    const formats: FormattingAction[] = [
+      { id: 'underline', label: 'Underline', icon: <UnderlineIcon size={18} />, active: state.underline, run: () => chain().toggleUnderline().run() },
+      { id: 'strike', label: 'Strikethrough', icon: <Strikethrough size={18} />, active: state.strike, run: () => chain().toggleStrike().run() },
+      { id: 'code', label: 'Inline code', icon: <Code size={18} />, active: state.code, run: () => chain().toggleCode().run() },
+      { id: 'ordered', label: 'Numbered list', icon: <ListOrdered size={18} />, active: state.ordered, run: () => chain().toggleOrderedList().run() },
+      { id: 'quote', label: 'Quote', icon: <Quote size={18} />, active: state.quote, run: () => chain().toggleBlockquote().run() },
+      { id: 'codeBlock', label: 'Code block', icon: <SquareCode size={18} />, active: state.codeBlock, run: () => chain().toggleCodeBlock().run() },
+      { id: 'heading', label: 'Heading', icon: <Heading2 size={18} />, active: state.heading, run: () => chain().toggleHeading({ level: 2 }).run() },
+      { id: 'left', label: 'Align left', icon: <AlignLeft size={18} />, active: state.left, run: () => chain().setTextAlign('left').run() },
+      { id: 'center', label: 'Align center', icon: <AlignCenter size={18} />, active: state.center, run: () => chain().setTextAlign('center').run() },
+      { id: 'right', label: 'Align right', icon: <AlignRight size={18} />, active: state.right, run: () => chain().setTextAlign('right').run() },
+    ];
 
     const applyLink = () => {
       const href = (linkDraft ?? '').trim();
@@ -292,29 +323,34 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
           </div>
         ) : (
           <div
+            ref={toolbarRef}
             role="toolbar"
             aria-label="Formatting"
             // QA M13: the compact toolbar (thread replies, ~280px wide) wraps onto a
             // second row instead of hiding buttons behind an unmarked sideways scroll.
-            className={`flex items-center gap-0.5 ${compact ? 'flex-wrap mb-1.5 pb-1.5' : 'overflow-x-auto no-scrollbar mb-2 pb-2'} border-b border-line ${formattingHiddenOnPhone ? 'max-md:hidden' : ''}`}
+            // @container: on touch screens, which controls stay inline depends on its width.
+            className={`@container flex items-center gap-0.5 ${compact ? 'flex-wrap mb-1.5 pb-1.5' : 'overflow-x-auto no-scrollbar mb-2 pb-2'} border-b border-line ${formattingHiddenOnPhone ? 'max-md:hidden [@media(max-height:540px)]:hidden' : ''}`}
           >
-            <ToolbarButton active={state.bold} onClick={() => chain().toggleBold().run()} label="Bold" shortcut="Ctrl+B"><Bold size={size} /></ToolbarButton>
-            <ToolbarButton active={state.italic} onClick={() => chain().toggleItalic().run()} label="Italic" shortcut="Ctrl+I"><Italic size={size} /></ToolbarButton>
-            <ToolbarButton active={state.underline} onClick={() => chain().toggleUnderline().run()} label="Underline" shortcut="Ctrl+U"><UnderlineIcon size={size} /></ToolbarButton>
-            <ToolbarButton active={state.strike} onClick={() => chain().toggleStrike().run()} label="Strikethrough"><Strikethrough size={size} /></ToolbarButton>
+            <ToolbarButton format="bold" active={state.bold} onClick={() => chain().toggleBold().run()} label="Bold" shortcut="Ctrl+B"><Bold size={size} /></ToolbarButton>
+            <ToolbarButton format="italic" active={state.italic} onClick={() => chain().toggleItalic().run()} label="Italic" shortcut="Ctrl+I"><Italic size={size} /></ToolbarButton>
+            <ToolbarButton format="underline" tier={3} active={state.underline} onClick={() => chain().toggleUnderline().run()} label="Underline" shortcut="Ctrl+U"><UnderlineIcon size={size} /></ToolbarButton>
+            <ToolbarButton format="strike" tier={2} active={state.strike} onClick={() => chain().toggleStrike().run()} label="Strikethrough"><Strikethrough size={size} /></ToolbarButton>
             <Divider />
-            <ToolbarButton active={state.code} onClick={() => chain().toggleCode().run()} label="Inline code"><Code size={size} /></ToolbarButton>
-            <ToolbarButton active={state.link} onClick={() => setLinkDraft(editor.getAttributes('link').href ?? '')} label="Link"><Link2 size={size} /></ToolbarButton>
+            <ToolbarButton format="code" tier={2} active={state.code} onClick={() => chain().toggleCode().run()} label="Inline code"><Code size={size} /></ToolbarButton>
+            <ToolbarButton format="link" active={state.link} onClick={openLink} label="Link"><Link2 size={size} /></ToolbarButton>
             <Divider />
-            <ToolbarButton active={state.bullet} onClick={() => chain().toggleBulletList().run()} label="Bulleted list"><List size={size} /></ToolbarButton>
-            <ToolbarButton active={state.ordered} onClick={() => chain().toggleOrderedList().run()} label="Numbered list"><ListOrdered size={size} /></ToolbarButton>
-            <ToolbarButton active={state.quote} onClick={() => chain().toggleBlockquote().run()} label="Quote"><Quote size={size} /></ToolbarButton>
-            <ToolbarButton active={state.codeBlock} onClick={() => chain().toggleCodeBlock().run()} label="Code block"><SquareCode size={size} /></ToolbarButton>
-            <ToolbarButton active={state.heading} onClick={() => chain().toggleHeading({ level: 2 }).run()} label="Heading"><Heading2 size={size} /></ToolbarButton>
-            <Divider />
-            <ToolbarButton active={state.left} onClick={() => chain().setTextAlign('left').run()} label="Align left"><AlignLeft size={size} /></ToolbarButton>
-            <ToolbarButton active={state.center} onClick={() => chain().setTextAlign('center').run()} label="Align center"><AlignCenter size={size} /></ToolbarButton>
-            <ToolbarButton active={state.right} onClick={() => chain().setTextAlign('right').run()} label="Align right"><AlignRight size={size} /></ToolbarButton>
+            <ToolbarButton format="bullet" active={state.bullet} onClick={() => chain().toggleBulletList().run()} label="Bulleted list"><List size={size} /></ToolbarButton>
+            <ToolbarButton format="ordered" tier={2} active={state.ordered} onClick={() => chain().toggleOrderedList().run()} label="Numbered list"><ListOrdered size={size} /></ToolbarButton>
+            <ToolbarButton format="quote" tier={3} active={state.quote} onClick={() => chain().toggleBlockquote().run()} label="Quote"><Quote size={size} /></ToolbarButton>
+            <ToolbarButton format="codeBlock" tier={3} active={state.codeBlock} onClick={() => chain().toggleCodeBlock().run()} label="Code block"><SquareCode size={size} /></ToolbarButton>
+            <ToolbarButton format="heading" tier={3} active={state.heading} onClick={() => chain().toggleHeading({ level: 2 }).run()} label="Heading"><Heading2 size={size} /></ToolbarButton>
+            <Divider className={TIER_CLASS[3]} />
+            <ToolbarButton format="left" tier={3} active={state.left} onClick={() => chain().setTextAlign('left').run()} label="Align left"><AlignLeft size={size} /></ToolbarButton>
+            <ToolbarButton format="center" tier={3} active={state.center} onClick={() => chain().setTextAlign('center').run()} label="Align center"><AlignCenter size={size} /></ToolbarButton>
+            <ToolbarButton format="right" tier={3} active={state.right} onClick={() => chain().setTextAlign('right').run()} label="Align right"><AlignRight size={size} /></ToolbarButton>
+            {/* Touch screens only: the controls hidden above. */}
+            <Divider className="hidden pointer-coarse:block" />
+            <FormattingMenu actions={formats} toolbarRef={toolbarRef} className="hidden pointer-coarse:inline-flex" />
           </div>
         )}
         <EditorContent editor={editor} />

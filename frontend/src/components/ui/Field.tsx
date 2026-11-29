@@ -1,7 +1,7 @@
 import { cloneElement, forwardRef, InputHTMLAttributes, ReactElement, ReactNode, TextareaHTMLAttributes, useId } from 'react';
 
 const controlClass =
-  'w-full bg-surface border border-line rounded-xl px-3 py-2.5 text-sm text-fg placeholder:text-fg-subtle outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand-muted disabled:bg-surface-secondary disabled:text-fg-subtle aria-[invalid=true]:border-danger';
+  'w-full bg-surface border border-line rounded-xl px-3 py-2.5 pointer-coarse:min-h-11 text-sm text-fg placeholder:text-fg-subtle outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand-muted disabled:bg-surface-secondary disabled:text-fg-subtle aria-[invalid=true]:border-danger';
 
 export const TextInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(({ className = '', ...rest }, ref) => (
   <input ref={ref} className={`${controlClass} ${className}`} {...rest} />

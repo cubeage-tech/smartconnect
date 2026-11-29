@@ -185,14 +185,14 @@ export const InvitationsPanel = ({ workspaceId, emailInvitationsAvailable = true
       </Section>
 
       <Section title="Invitations" description="Every e-mail invitation for this workspace, newest first.">
-        <div role="group" aria-label="Filter invitations by status" className="flex flex-wrap gap-1.5 mb-4">
+        <div role="group" aria-label="Filter invitations by status" className="flex flex-wrap gap-1.5 pointer-coarse:gap-y-3 mb-4">
           {FILTERS.map((f) => (
             <button
               key={f}
               type="button"
               aria-pressed={filter === f}
               onClick={() => setFilter(f)}
-              className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+              className={`relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-0.5 pointer-coarse:after:-inset-y-2.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                 filter === f ? 'bg-brand text-on-brand border-brand' : 'bg-surface text-fg-muted border-line hover:text-fg'
               }`}
             >

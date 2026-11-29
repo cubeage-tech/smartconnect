@@ -85,7 +85,7 @@ export const PeopleDirectory = ({ workspaceId, currentUserId, onMessage }: Peopl
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search people by name or email"
-            className="w-full bg-white border border-gray-200 rounded-xl py-2.5 pl-10 pr-4 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
+            className="w-full pointer-coarse:min-h-11 bg-white border border-gray-200 rounded-xl py-2.5 pl-10 pr-4 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
           />
         </label>
         {workspace && (

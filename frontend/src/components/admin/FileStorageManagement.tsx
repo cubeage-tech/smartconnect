@@ -177,7 +177,7 @@ export const FileStorageManagement = () => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by name, channel or person"
-            className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-sm text-fg placeholder:text-fg-subtle focus:border-brand focus:outline-none"
+            className="h-9 pointer-coarse:h-11 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-sm text-fg placeholder:text-fg-subtle focus:border-brand focus:outline-none"
           />
         </label>
         <div role="group" aria-label="Filter files" className="flex rounded-lg border border-line bg-surface p-0.5">
@@ -187,7 +187,7 @@ export const FileStorageManagement = () => {
               type="button"
               aria-pressed={kind === f.id}
               onClick={() => setKind(f.id)}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${kind === f.id ? 'bg-brand-soft text-brand' : 'text-fg-muted hover:text-fg'}`}
+              className={`relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-0.5 pointer-coarse:after:-inset-y-2.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${kind === f.id ? 'bg-brand-soft text-brand' : 'text-fg-muted hover:text-fg'}`}
             >
               {f.label}
             </button>

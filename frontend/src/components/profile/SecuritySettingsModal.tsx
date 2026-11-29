@@ -107,7 +107,7 @@ export const SecuritySettingsModal = ({ onClose }: { onClose: () => void }) => {
     logout();
   };
 
-  const inputClass = 'mt-1 h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-fg outline-none focus:border-brand';
+  const inputClass = 'mt-1 h-9 pointer-coarse:h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-fg outline-none focus:border-brand';
 
   return (
     <Modal title="Password & security" onClose={onClose} footer={<Button variant="secondary" onClick={onClose}>Done</Button>}>

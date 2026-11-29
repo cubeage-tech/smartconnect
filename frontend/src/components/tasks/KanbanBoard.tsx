@@ -203,12 +203,12 @@ const TaskCard = ({ task, column, index, readOnly, onOpen, onMove, onDragStart, 
     >
       <div className="flex items-start gap-2">
         <span className="font-mono text-[11px] font-semibold text-fg-subtle">{task.identifier}</span>
-        <div className="ml-auto -mr-1 -mt-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100" onClick={(e) => e.stopPropagation()}>
+        <div className="ml-auto -mr-1 -mt-1 opacity-100 pointer-fine:sm:opacity-0 pointer-fine:sm:group-hover:opacity-100 pointer-fine:sm:group-focus-within:opacity-100" onClick={(e) => e.stopPropagation()}>
           <Menu
             label={`Move task ${task.identifier}`}
             align="right"
             trigger={<MoreHorizontal size={15} aria-hidden="true" />}
-            triggerClassName="rounded-md p-1 text-fg-subtle hover:bg-surface-tertiary hover:text-fg"
+            triggerClassName="relative rounded-md p-1 text-fg-subtle hover:bg-surface-tertiary hover:text-fg pointer-coarse:after:absolute pointer-coarse:after:-inset-3"
             items={moveItems}
           />
         </div>
@@ -280,7 +280,7 @@ const QuickAdd = ({ status, onAdd }: { status: TaskStatus; onAdd: (status: TaskS
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mx-2 mb-2 flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-fg-muted transition-colors hover:bg-surface-tertiary hover:text-fg"
+        className="mx-2 mb-2 flex items-center gap-1.5 rounded-lg pointer-coarse:min-h-11 px-2 py-1.5 text-xs font-semibold text-fg-muted transition-colors hover:bg-surface-tertiary hover:text-fg"
       >
         <Plus size={14} aria-hidden="true" /> Add task
       </button>

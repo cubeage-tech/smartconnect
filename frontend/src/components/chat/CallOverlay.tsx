@@ -790,7 +790,7 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
           type="button"
           onClick={() => setShowPeople((v) => !v)}
           aria-pressed={showPeople}
-          className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-white/80 transition-colors hover:bg-white/10"
+          className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 pointer-coarse:min-h-11 text-xs font-medium text-white/80 transition-colors hover:bg-white/10"
           title="Participants"
         >
           <Users size={14} aria-hidden="true" />

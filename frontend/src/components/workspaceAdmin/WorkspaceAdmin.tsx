@@ -179,7 +179,7 @@ export const WorkspaceAdmin = ({ workspaceId, layoutWorkspaceId }: WorkspaceAdmi
           You manage this workspace as an organization admin. Its channels and messages are visible only to its members.
         </p>
       )}
-      <Tabs label="Workspace settings sections" tabs={tabs} value={tab} onChange={setTab} idPrefix="workspace-admin" className="mb-6 overflow-x-auto" />
+      <Tabs label="Workspace settings sections" tabs={tabs} value={tab} onChange={setTab} idPrefix="workspace-admin" className="mb-6" />
       <TabPanel idPrefix="workspace-admin" id={tab} className="outline-none">
         {tab === 'general' && (
           <div className="space-y-6">

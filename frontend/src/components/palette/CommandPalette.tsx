@@ -249,7 +249,7 @@ export const CommandPalette = ({ workspaceId, onMessagePerson, channels = [] }: 
   let lastGroup = '';
   return createPortal(
     <div className="fixed inset-0 z-[170] flex items-start justify-center bg-overlay px-4 pt-[12vh] backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div role="dialog" aria-modal="true" aria-label="Search and jump" className="w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label="Search and jump" className="flex max-h-[calc(100dvh-12vh-1rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl">
         <div className="flex items-center gap-2 border-b border-line px-4">
           <Search size={18} className="shrink-0 text-fg-subtle" aria-hidden="true" />
           <input
@@ -267,11 +267,11 @@ export const CommandPalette = ({ workspaceId, onMessagePerson, channels = [] }: 
             className="h-14 min-w-0 flex-1 bg-transparent text-[15px] text-fg placeholder:text-fg-subtle focus:outline-none"
           />
           {loading && <span className="text-xs text-fg-subtle" role="status">Searching…</span>}
-          <button type="button" onClick={close} aria-label="Close search" className="rounded-md p-1.5 text-fg-subtle hover:bg-surface-tertiary hover:text-fg">
+          <button type="button" onClick={close} aria-label="Close search" className="inline-flex items-center justify-center rounded-md p-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-fg-subtle hover:bg-surface-tertiary hover:text-fg">
             <X size={16} aria-hidden="true" />
           </button>
         </div>
-        <ul id={listId} role="listbox" aria-label="Results" className="max-h-[min(60vh,28rem)] overflow-y-auto p-2">
+        <ul id={listId} role="listbox" aria-label="Results" className="max-h-[min(60vh,28rem)] min-h-0 overflow-y-auto p-2">
           {items.map((item, i) => {
             const header = item.group !== lastGroup ? item.group : null;
             lastGroup = item.group;
@@ -284,7 +284,7 @@ export const CommandPalette = ({ workspaceId, onMessagePerson, channels = [] }: 
                   aria-selected={i === active}
                   onMouseMove={() => setActive(i)}
                   onClick={item.run}
-                  className={`flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm ${i === active ? 'bg-brand-soft text-fg' : 'text-fg-muted'}`}
+                  className={`flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 pointer-coarse:min-h-11 text-sm ${i === active ? 'bg-brand-soft text-fg' : 'text-fg-muted'}`}
                 >
                   <span className={`shrink-0 ${i === active ? 'text-brand' : 'text-fg-subtle'}`} aria-hidden="true">{item.icon}</span>
                   <span className="min-w-0 flex-1 truncate font-medium text-fg">{item.label}</span>

@@ -776,7 +776,7 @@ export const WorkspaceLayout = () => {
 
   return (
     <WorkspaceContext.Provider value={contextValue}>
-      <div className="flex h-screen w-screen flex-col overflow-hidden bg-sidebar font-sans text-fg max-lg:h-[var(--app-height,100dvh)]">
+      <div className="flex h-screen w-screen flex-col overflow-hidden bg-sidebar pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] font-sans text-fg max-lg:h-[var(--app-height,100dvh)]">
         {incomingCall && (
           <IncomingCallBanner
             callerName={incomingCall.callerName}

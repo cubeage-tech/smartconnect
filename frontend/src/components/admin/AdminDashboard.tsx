@@ -113,7 +113,7 @@ export const AdminDashboard = () => {
   ];
 
   return (
-    <div className="p-8 font-sans animate-in fade-in slide-in-from-bottom-4 duration-500 bg-gray-50 min-h-screen">
+    <div className="p-4 sm:p-8 font-sans animate-in fade-in slide-in-from-bottom-4 duration-500 bg-gray-50 min-h-screen">
 
       {/* Header (QA L42 / L45: the shared admin header) */}
       <AdminPageHeader

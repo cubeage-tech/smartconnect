@@ -11,9 +11,10 @@ const VARIANTS: Record<ButtonVariant, string> = {
   danger: 'bg-danger text-on-brand hover:bg-danger-hover shadow-sm',
 };
 
+// Touch screens (coarse pointer): at least 44px tall — the touch floor; mouse layouts keep their density.
 const SIZES: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-xs gap-1.5 rounded-lg',
-  md: 'h-10 px-4 text-sm gap-2 rounded-xl',
+  sm: 'h-8 px-3 text-xs gap-1.5 rounded-lg pointer-coarse:min-h-11',
+  md: 'h-10 px-4 text-sm gap-2 rounded-xl pointer-coarse:min-h-11',
 };
 
 /** Shared focus ring (keyboard only). */
@@ -66,7 +67,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
       type={type}
       aria-label={label}
       title={label}
-      className={`inline-flex items-center justify-center rounded-lg transition-colors disabled:opacity-50 ${focusRing} ${ICON_VARIANTS[variant]} ${size === 'sm' ? 'w-8 h-8' : 'w-10 h-10'} ${className}`}
+      className={`inline-flex items-center justify-center rounded-lg transition-colors disabled:opacity-50 ${focusRing} ${ICON_VARIANTS[variant]} ${size === 'sm' ? 'w-8 h-8' : 'w-10 h-10'} pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${className}`}
       {...rest}
     >
       {icon}

@@ -28,7 +28,7 @@ const SORTS = [
   { value: 'members:desc', label: 'Most members' },
   { value: 'members:asc', label: 'Fewest members' },
 ];
-const selectClass = 'h-10 rounded-xl border border-line bg-surface text-fg text-sm px-3';
+const selectClass = 'h-10 pointer-coarse:h-11 rounded-xl border border-line bg-surface text-fg text-sm px-3';
 
 const Metric = ({ label, value, hint }: { label: string; value: number; hint?: string }) => (
   <div className="bg-surface border border-line rounded-2xl p-4 shadow-sm">
@@ -202,7 +202,7 @@ export const CompanyOverview = () => {
     setPage(1);
   };
 
-  if (summaryError) return <div className="p-8"><ErrorState message={summaryError} onRetry={() => void loadSummary()} /></div>;
+  if (summaryError) return <div className="p-4 sm:p-8"><ErrorState message={summaryError} onRetry={() => void loadSummary()} /></div>;
   if (!summary) return <LoadingState label="Loading company overview" />;
 
   return (
@@ -235,7 +235,7 @@ export const CompanyOverview = () => {
             role="tab"
             aria-selected={tab === id}
             onClick={() => setTab(id)}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold border ${tab === id ? 'bg-brand text-white border-brand' : 'bg-surface text-fg border-line hover:bg-surface-secondary'}`}
+            className={`px-4 py-2 pointer-coarse:min-h-11 rounded-xl text-sm font-semibold border ${tab === id ? 'bg-brand text-white border-brand' : 'bg-surface text-fg border-line hover:bg-surface-secondary'}`}
           >
             {label}
           </button>
@@ -243,7 +243,7 @@ export const CompanyOverview = () => {
       </div>
 
       {tab === 'workspaces' ? (
-        <section className="bg-surface border border-line rounded-2xl shadow-sm overflow-hidden" aria-label="All workspaces">
+        <section className="shrink-0 bg-surface border border-line rounded-2xl shadow-sm overflow-hidden" aria-label="All workspaces">
           <div className="p-4 border-b border-line grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
             <label className="relative lg:col-span-2">
               <span className="sr-only">Search workspaces</span>
@@ -283,7 +283,7 @@ export const CompanyOverview = () => {
             <EmptyState icon={<Building2 size={24} />} title="No matching workspaces" description="Try a different search or filter." />
           ) : (
             <>
-              <div className="overflow-x-auto">
+              <div className="relative overflow-x-auto">
                 <table aria-label="Workspaces" className="w-full text-sm min-w-[760px]">
                   <thead className="text-left text-xs text-fg-subtle uppercase tracking-wider">
                     <tr className="border-b border-line">
@@ -332,7 +332,7 @@ export const CompanyOverview = () => {
           )}
         </section>
       ) : (
-        <section className="bg-surface border border-line rounded-2xl shadow-sm overflow-hidden" aria-label="Team Leads overview">
+        <section className="shrink-0 bg-surface border border-line rounded-2xl shadow-sm overflow-hidden" aria-label="Team Leads overview">
           <div className="p-4 border-b border-line">
             <label className="relative block max-w-md">
               <span className="sr-only">Search Team Leads</span>

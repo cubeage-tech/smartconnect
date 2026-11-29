@@ -50,7 +50,7 @@ export const MeetingCalendar = ({ month, meetings, selectedDay, onSelectDay, onM
               onMonthChange(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
               onSelectDay(todayKey);
             }}
-            className="rounded-lg px-2.5 py-1 text-sm font-medium text-fg-muted hover:bg-surface-secondary hover:text-fg"
+            className="rounded-lg px-2.5 py-1 pointer-coarse:min-h-11 text-sm font-medium text-fg-muted hover:bg-surface-secondary hover:text-fg"
           >
             Today
           </button>

@@ -105,7 +105,7 @@ export const WorkspaceSwitcher = () => {
                   title={!isActive && (unreadBy[ws.id] ?? 0) > 0 ? `${tooltip} — unread messages` : tooltip}
                   aria-label={`${name}${isActive ? ' (current workspace)' : ''}${!isActive && (unreadBy[ws.id] ?? 0) > 0 ? ' (unread messages)' : ''}`}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center font-semibold text-[15px] shrink-0 transition-colors active:scale-95 ${
+                  className={`w-10 h-10 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-xl flex items-center justify-center font-semibold text-[15px] shrink-0 transition-colors active:scale-95 ${
                     isActive
                       ? 'bg-accent-500 text-white'
                       : 'bg-white/[0.07] text-sidebar-fg hover:bg-white/[0.13]'
@@ -125,7 +125,7 @@ export const WorkspaceSwitcher = () => {
         onClick={() => setShowCreateModal(true)}
         title="Create a workspace"
         aria-label="Create a workspace"
-        className="w-10 h-10 rounded-xl border border-dashed border-white/20 text-sidebar-fg-muted hover:border-white/40 hover:text-sidebar-fg flex items-center justify-center transition-colors active:scale-95 mt-1 shrink-0"
+        className="w-10 h-10 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-xl border border-dashed border-white/20 text-sidebar-fg-muted hover:border-white/40 hover:text-sidebar-fg flex items-center justify-center transition-colors active:scale-95 mt-1 shrink-0"
       >
         <Plus size={18} aria-hidden="true" />
       </button>
@@ -137,7 +137,7 @@ export const WorkspaceSwitcher = () => {
         title="Organizations"
         aria-label="Organizations"
         aria-current={onOrganizations ? 'page' : undefined}
-        className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors active:scale-95 shrink-0 ${
+        className={`w-10 h-10 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-xl flex items-center justify-center transition-colors active:scale-95 shrink-0 ${
           onOrganizations ? 'bg-accent-500 text-white' : 'bg-white/[0.07] text-sidebar-fg-muted hover:bg-white/[0.13] hover:text-sidebar-fg'
         }`}
       >

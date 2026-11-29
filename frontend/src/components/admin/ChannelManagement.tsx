@@ -126,7 +126,7 @@ export const ChannelManagement = () => {
   };
 
   return (
-    <div className="p-8 h-full flex flex-col bg-gray-50">
+    <div className="p-4 sm:p-8 h-full flex flex-col bg-gray-50">
       {error && (
         <div className="mb-4 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg font-medium">
           <div className="flex justify-between">
@@ -147,8 +147,8 @@ export const ChannelManagement = () => {
         title="Channel Administration"
         description="Every channel in every workspace: its workspace, type, state and members."
         actions={
-        <div className="flex gap-3">
-          <div className="relative">
+        <div className="flex flex-wrap gap-3 max-sm:w-full">
+          <div className="relative min-w-0 max-sm:flex-1">
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
             <input
               type="search"
@@ -156,13 +156,13 @@ export const ChannelManagement = () => {
               placeholder="Search channels or workspaces…"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-64 max-w-full rounded-lg border border-gray-200 py-2 pl-9 pr-3 outline-none transition-all focus:border-violet-500 focus:ring-2 focus:ring-violet-500"
+              className="w-64 max-w-full max-sm:w-full pointer-coarse:min-h-11 rounded-lg border border-gray-200 py-2 pl-9 pr-3 outline-none transition-all focus:border-violet-500 focus:ring-2 focus:ring-violet-500"
             />
           </div>
           <button
             onClick={fetchAllChannels}
             disabled={loading}
-            className="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 flex items-center gap-2 disabled:opacity-60 transition-all"
+            className="px-4 py-2 pointer-coarse:min-h-11 border border-gray-200 rounded-lg hover:bg-gray-50 flex items-center gap-2 disabled:opacity-60 transition-all"
           >
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             Refresh
@@ -171,7 +171,10 @@ export const ChannelManagement = () => {
         }
       />
 
-      <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+      {/* shrink-0: the table makes the page scroll instead of being clipped to the space left. */}
+      <div className="shrink-0 bg-white border border-gray-200 rounded-lg overflow-hidden">
+        {/* Phones: the table scrolls inside the card (its columns used to be cut off, out of reach). */}
+        <div className="relative overflow-x-auto">
         <table className="w-full">
           <thead className="border-b bg-gray-50">
             <tr>
@@ -245,6 +248,7 @@ export const ChannelManagement = () => {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {broadcastTarget && (

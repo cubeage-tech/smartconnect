@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createRef } from 'react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RichTextEditor, RichTextEditorHandle } from './RichTextEditor';
 
 // jsdom has no layout engine; ProseMirror measures the selection to scroll
@@ -142,5 +142,75 @@ describe('RichTextEditor (P2 composer)', () => {
     onMentionKey.mockReturnValue(false);
     fireEvent.keyDown(editorEl(), { key: 'Enter' });
     expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * Touch screens: tiers of formatting controls are hidden by CSS (pointer-coarse,
+ * container width) and "More formatting" offers them. jsdom has no Tailwind, so
+ * these tests hide the same controls a touch tablet hides with a plain style rule.
+ */
+describe('RichTextEditor: "More formatting" on touch screens', () => {
+  const TOUCH_HIDDEN = ['underline', 'quote', 'codeBlock', 'heading', 'left', 'center', 'right'];
+  let style: HTMLStyleElement;
+  beforeEach(() => {
+    style = document.createElement('style');
+    style.textContent = TOUCH_HIDDEN.map((id) => `[data-format="${id}"]{display:none}`).join('');
+    document.head.appendChild(style);
+  });
+  afterEach(() => style.remove());
+
+  it('lists exactly the controls the toolbar is hiding, as checkable menu items', async () => {
+    setup();
+    const more = await screen.findByRole('button', { name: 'More formatting' });
+    expect(more).toHaveAttribute('aria-haspopup', 'menu');
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(more);
+    const menu = screen.getByRole('menu', { name: 'More formatting' });
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(within(menu).getAllByRole('menuitemcheckbox').map((item) => item.textContent)).toEqual([
+      'Underline', 'Quote', 'Code block', 'Heading', 'Align left', 'Align center', 'Align right',
+    ]);
+    // Opened by touch or mouse, focus is not moved into the menu (the on-screen keyboard stays up).
+    expect(menu.contains(document.activeElement)).toBe(false);
+  });
+
+  it('applies a format from the menu, closes it, and reflects the state next time', async () => {
+    const { ref } = setup({ initialContent: '<p>quote me</p>' });
+    await screen.findByRole('toolbar');
+    act(() => ref.current!.focus());
+    fireEvent.click(screen.getByRole('button', { name: 'More formatting' }));
+    fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitemcheckbox', { name: 'Quote' }));
+    await waitFor(() => expect(ref.current!.getHTML()).toContain('<blockquote>'));
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More formatting' }));
+    expect(within(screen.getByRole('menu')).getByRole('menuitemcheckbox', { name: 'Quote' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('works from the keyboard: Enter opens with focus on the first item, arrows move, Escape returns to the button', async () => {
+    setup();
+    const more = await screen.findByRole('button', { name: 'More formatting' });
+    more.focus();
+    fireEvent.keyDown(more, { key: 'Enter' });
+    const items = await waitFor(() => {
+      const found = within(screen.getByRole('menu')).getAllByRole('menuitemcheckbox');
+      expect(found[0]).toHaveFocus();
+      return found;
+    });
+    fireEvent.keyDown(items[0], { key: 'ArrowDown' });
+    expect(items[1]).toHaveFocus();
+    fireEvent.keyDown(items[1], { key: 'End' });
+    expect(items[items.length - 1]).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(more).toHaveFocus();
+  });
+
+  it('closes on a press outside it', async () => {
+    setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'More formatting' }));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 });

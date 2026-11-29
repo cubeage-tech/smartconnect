@@ -84,7 +84,7 @@ export const ThemeSwitcher = ({ size = 'md', iconOnly = false, className = '' }:
             tabIndex={checked ? 0 : -1}
             onClick={() => choose(index)}
             onKeyDown={(event) => onKeyDown(event, index)}
-            className={`flex select-none items-center justify-center font-medium transition-colors ${button} ${iconOnly ? 'min-w-8 px-1.5' : 'px-2'} ${focusRing} ${
+            className={`flex select-none items-center justify-center font-medium transition-colors pointer-coarse:min-h-11 ${button} ${iconOnly ? 'min-w-8 pointer-coarse:min-w-11 px-1.5' : 'px-2'} ${focusRing} ${
               checked ? 'bg-surface text-fg shadow-sm' : 'text-fg-muted hover:text-fg'
             }`}
           >

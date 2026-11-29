@@ -1,8 +1,8 @@
 import axios from 'axios';
-import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { Channel, WorkspaceMember } from '../../types';
 import { MemberPicker } from '../people/MemberPicker';
+import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 
 export const MAX_GROUP_SIZE = 9;
@@ -55,18 +55,12 @@ export const NewConversationModal = ({ workspaceId, currentUserId, onClose, onSt
       onClose={onClose}
       footer={
         <>
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50">
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="button"
-            onClick={submit}
-            disabled={selected.length === 0 || submitting}
-            className="px-4 py-2 rounded-lg bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50 inline-flex items-center gap-2"
-          >
-            {submitting && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+          </Button>
+          <Button onClick={submit} disabled={selected.length === 0} loading={submitting}>
             {isGroup ? 'Start group conversation' : 'Start conversation'}
-          </button>
+          </Button>
         </>
       }
     >

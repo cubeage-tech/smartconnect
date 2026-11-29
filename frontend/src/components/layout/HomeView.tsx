@@ -77,7 +77,7 @@ export const HomeView = ({ channels, dms, onSelectChannel, onViewChange, unreadC
               <p className="text-sm text-accent-200">
                 {greeting()} · {today}
               </p>
-              <h1 className="mt-2 text-[28px] font-semibold leading-tight tracking-[-0.025em] md:text-[36px]">
+              <h1 className="mt-2 text-[28px] font-semibold leading-tight tracking-[-0.025em] [overflow-wrap:anywhere] md:text-[36px]">
                 {/* QA L16: "Welcome" on your first visit, then "Welcome back"; your display name (QA H4). */}
                 {firstVisit ? 'Welcome' : 'Welcome back'}, {myName}
               </h1>
@@ -90,21 +90,21 @@ export const HomeView = ({ channels, dms, onSelectChannel, onViewChange, unreadC
                 <button
                   type="button"
                   onClick={() => onViewChange('directory?tab=People')}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#ffffff] px-3.5 py-2 text-sm font-semibold text-[#0c454b] transition-colors hover:bg-[#eef9fa] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#ffffff] px-3.5 py-2 pointer-coarse:min-h-11 text-sm font-semibold text-[#0c454b] transition-colors hover:bg-[#eef9fa] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <Users size={15} aria-hidden="true" /> Find people
                 </button>
                 <button
                   type="button"
                   onClick={() => onViewChange('directory')}
-                  className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3.5 py-2 text-sm font-medium text-white ring-1 ring-inset ring-white/20 transition-colors hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3.5 py-2 pointer-coarse:min-h-11 text-sm font-medium text-white ring-1 ring-inset ring-white/20 transition-colors hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <Search size={15} aria-hidden="true" /> Browse channels
                 </button>
                 <button
                   type="button"
                   onClick={() => onViewChange('activity')}
-                  className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3.5 py-2 text-sm font-medium text-white ring-1 ring-inset ring-white/20 transition-colors hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3.5 py-2 pointer-coarse:min-h-11 text-sm font-medium text-white ring-1 ring-inset ring-white/20 transition-colors hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <Activity size={15} aria-hidden="true" /> Activity
                 </button>
@@ -138,7 +138,7 @@ export const HomeView = ({ channels, dms, onSelectChannel, onViewChange, unreadC
           <section aria-labelledby="home-recent">
             <div className="mb-3 flex items-baseline justify-between">
               <h2 id="home-recent" className="text-base font-semibold text-fg">Pick up where you left off</h2>
-              <button type="button" onClick={() => onViewChange('dms')} className="text-sm font-medium text-brand transition-colors hover:text-brand-hover">
+              <button type="button" onClick={() => onViewChange('dms')} className="text-sm font-medium text-brand transition-colors hover:text-brand-hover pointer-coarse:-my-3 pointer-coarse:py-3">
                 All messages
               </button>
             </div>
@@ -192,7 +192,7 @@ export const HomeView = ({ channels, dms, onSelectChannel, onViewChange, unreadC
           <section aria-labelledby="home-channels">
             <div className="mb-3 flex items-baseline justify-between">
               <h2 id="home-channels" className="text-base font-semibold text-fg">Your channels</h2>
-              <button type="button" onClick={() => onViewChange('directory')} className="text-sm font-medium text-brand transition-colors hover:text-brand-hover">
+              <button type="button" onClick={() => onViewChange('directory')} className="text-sm font-medium text-brand transition-colors hover:text-brand-hover pointer-coarse:-my-3 pointer-coarse:py-3">
                 See all
               </button>
             </div>

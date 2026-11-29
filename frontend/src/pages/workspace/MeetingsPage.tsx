@@ -153,22 +153,19 @@ export const MeetingsPage = () => {
             Schedule meeting
           </Button>
         </header>
-        <div className="overflow-x-auto">
-          <Tabs
-            label="Meeting views"
-            idPrefix="meetings"
-            value={tab}
-            onChange={(id) => setParams(id === 'upcoming' ? {} : { tab: id }, { replace: true })}
-            tabs={[
-              { id: 'upcoming', label: 'Upcoming' },
-              { id: 'calendar', label: 'Calendar' },
-              { id: 'invitations', label: 'Invitations', count: invitationCount },
-              { id: 'mine', label: 'My meetings' },
-              { id: 'past', label: 'Past' },
-            ]}
-            className="min-w-max"
-          />
-        </div>
+        <Tabs
+          label="Meeting views"
+          idPrefix="meetings"
+          value={tab}
+          onChange={(id) => setParams(id === 'upcoming' ? {} : { tab: id }, { replace: true })}
+          tabs={[
+            { id: 'upcoming', label: 'Upcoming' },
+            { id: 'calendar', label: 'Calendar' },
+            { id: 'invitations', label: 'Invitations', count: invitationCount },
+            { id: 'mine', label: 'My meetings' },
+            { id: 'past', label: 'Past' },
+          ]}
+        />
 
         <div role="tabpanel" id={`meetings-panel-${tab}`} aria-labelledby={`meetings-tab-${tab}`} className="mt-4">
           {error ? (

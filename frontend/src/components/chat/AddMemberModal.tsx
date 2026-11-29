@@ -76,7 +76,7 @@ export const AddMemberModal = ({ isOpen, onClose, channelId, channelName }: AddM
           placeholder="Search by name or email..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-sm text-fg outline-none transition-colors placeholder:text-fg-subtle focus:border-brand"
+          className="h-9 pointer-coarse:h-11 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-sm text-fg outline-none transition-colors placeholder:text-fg-subtle focus:border-brand"
         />
       </div>
 

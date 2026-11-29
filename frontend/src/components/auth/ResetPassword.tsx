@@ -57,7 +57,7 @@ export const ResetPassword = () => {
   };
 
   const fieldClass =
-    'block h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-fg outline-none transition-colors placeholder:text-fg-subtle focus:border-brand disabled:cursor-not-allowed disabled:bg-surface-tertiary';
+    'block h-10 pointer-coarse:h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-fg outline-none transition-colors placeholder:text-fg-subtle focus:border-brand disabled:cursor-not-allowed disabled:bg-surface-tertiary';
 
   if (message?.type === 'success') {
     return (
@@ -92,8 +92,8 @@ export const ResetPassword = () => {
           <div>
             <label htmlFor="reset-new" className="mb-1.5 block text-xs font-medium text-fg-muted">New password</label>
             <div className="relative">
-              <input id="reset-new" required type={show ? 'text' : 'password'} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={!token || !id} className={`${fieldClass} pr-10`} placeholder="••••••••" />
-              <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-fg-subtle hover:text-fg">
+              <input id="reset-new" required type={show ? 'text' : 'password'} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={!token || !id} className={`${fieldClass} pr-10 pointer-coarse:pr-12`} placeholder="••••••••" />
+              <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center rounded-md p-1.5 pointer-coarse:right-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-fg-subtle hover:text-fg">
                 {show ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
               </button>
             </div>

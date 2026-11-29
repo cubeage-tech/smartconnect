@@ -231,7 +231,9 @@ export const SoundSettingsModal = ({ onClose }: { onClose: () => void }) => {
       size="lg"
       onClose={onClose}
       footer={
-        <div className="flex w-full flex-wrap items-center gap-2">
+        // The shared Modal footer lays these out (wrap, phone rows, touch height);
+        // mr-auto keeps "Restore defaults" at the start on wider screens.
+        <>
           <Button
             variant="ghost"
             size="md"
@@ -254,7 +256,7 @@ export const SoundSettingsModal = ({ onClose }: { onClose: () => void }) => {
           <Button onClick={save} loading={saving} disabled={!dirty}>
             Save
           </Button>
-        </div>
+        </>
       }
     >
       {loadError && (

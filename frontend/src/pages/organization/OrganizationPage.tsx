@@ -134,7 +134,7 @@ export const OrganizationPage = () => {
       }
       actions={<OrganizationSwitcher organizations={organizations.data ?? []} currentId={org.id} layoutWorkspaceId={workspaceId} />}
     >
-      <Tabs label="Organization sections" tabs={tabs} value={tab} onChange={setTab} idPrefix="organization" className="mb-6 overflow-x-auto" />
+      <Tabs label="Organization sections" tabs={tabs} value={tab} onChange={setTab} idPrefix="organization" className="mb-6" />
       <TabPanel idPrefix="organization" id={tab} className="outline-none">
         {tab === 'workspaces' && <OrganizationWorkspacesPanel organization={org} layoutWorkspaceId={workspaceId} />}
         {tab === 'members' && <OrganizationMembersPanel organization={org} viewerId={user?.id} socket={socket} />}

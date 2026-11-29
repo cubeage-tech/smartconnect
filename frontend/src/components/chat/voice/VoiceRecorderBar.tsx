@@ -103,7 +103,7 @@ export const VoiceRecorderBar = ({ onSend, onClose }: VoiceRecorderBarProps) => 
 
   const { status } = recorder;
   const shell = 'flex min-h-[3.25rem] w-full items-center gap-2 rounded-xl border border-line bg-surface px-2.5 py-2';
-  const iconButton = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50';
+  const iconButton = 'flex h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50';
 
   if (status === 'error') {
     return (

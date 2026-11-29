@@ -216,7 +216,7 @@ export const Sidebar = ({
               type="button"
               aria-current={activeView === item.id ? 'page' : undefined}
               onClick={() => onViewChange(item.view ?? item.id)}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 max-lg:min-h-11 max-lg:text-sm rounded-md transition-colors text-[13px] font-medium relative group ${
+              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 max-lg:min-h-11 pointer-coarse:min-h-11 max-lg:text-sm rounded-md transition-colors text-[13px] font-medium relative group ${
                 activeView === item.id
                   ? 'bg-sidebar-active text-white'
                   : 'hover:bg-sidebar-hover text-sidebar-fg-muted hover:text-sidebar-fg'
@@ -242,7 +242,7 @@ export const Sidebar = ({
           <div className="flex items-center group px-2 mb-2 h-9">
             <button
               onClick={() => setCollapsedChannels(!collapsedChannels)}
-              className="p-1.5 hover:bg-sidebar-hover rounded-lg transition-all"
+              className="inline-flex items-center justify-center p-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 hover:bg-sidebar-hover rounded-lg transition-all"
             >
               <ChevronDown
                 size={14}
@@ -284,7 +284,7 @@ export const Sidebar = ({
                       onSelectChannel(ch);
                     }}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`w-full text-left flex items-center gap-2 px-2.5 py-1.5 max-lg:min-h-11 max-lg:text-sm rounded-md transition-colors text-[13px] relative group ${
+                    className={`w-full text-left flex items-center gap-2 px-2.5 py-1.5 max-lg:min-h-11 pointer-coarse:min-h-11 max-lg:text-sm rounded-md transition-colors text-[13px] relative group ${
                       isActive
                         ? 'bg-sidebar-active text-white font-medium'
                         : unreadCount > 0
@@ -322,7 +322,7 @@ export const Sidebar = ({
           <div className="flex items-center group px-2 mb-2 h-9">
             <button
               onClick={() => setCollapsedDMs(!collapsedDMs)}
-              className="p-1.5 hover:bg-sidebar-hover rounded-lg transition-all"
+              className="inline-flex items-center justify-center p-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 hover:bg-sidebar-hover rounded-lg transition-all"
             >
               <ChevronDown size={12} className={`text-sidebar-fg-muted transition-transform ${collapsedDMs ? '-rotate-90' : ''}`} />
             </button>
@@ -365,7 +365,7 @@ export const Sidebar = ({
                       onSelectChannel(dm);
                     }}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`w-full text-left flex items-center gap-2 px-2.5 py-1.5 max-lg:min-h-11 max-lg:text-sm text-[13px] rounded-md transition-colors group/dm ${
+                    className={`w-full text-left flex items-center gap-2 px-2.5 py-1.5 max-lg:min-h-11 pointer-coarse:min-h-11 max-lg:text-sm text-[13px] rounded-md transition-colors group/dm ${
                       isActive ? 'bg-sidebar-active' : 'hover:bg-sidebar-hover'
                     }`}
                   >

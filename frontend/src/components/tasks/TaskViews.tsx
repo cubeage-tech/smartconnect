@@ -48,7 +48,7 @@ export const TaskListView = ({ tasks, onOpen }: { tasks: TaskView[]; onOpen: (id
                   <button
                     type="button"
                     onClick={() => setSort((s) => ({ key: c.key, dir: s.key === c.key && s.dir === 'asc' ? 'desc' : 'asc' }))}
-                    className="inline-flex items-center gap-1 rounded hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                    className="inline-flex items-center gap-1 rounded hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand pointer-coarse:-my-3.5 pointer-coarse:py-3.5"
                   >
                     {c.label}
                     <ArrowDownUp size={12} className={active ? 'text-brand' : 'text-fg-subtle'} aria-hidden="true" />

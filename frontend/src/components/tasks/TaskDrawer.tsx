@@ -117,7 +117,7 @@ const activityText = (a: ActivityView): string => {
 };
 
 const inputClass =
-  'w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm text-fg outline-none transition-colors placeholder:text-fg-subtle focus:border-brand focus:ring-2 focus:ring-brand-muted disabled:bg-surface-secondary disabled:text-fg-subtle';
+  'w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 pointer-coarse:min-h-11 text-sm text-fg outline-none transition-colors placeholder:text-fg-subtle focus:border-brand focus:ring-2 focus:ring-brand-muted disabled:bg-surface-secondary disabled:text-fg-subtle';
 
 export const TaskDrawer = ({ taskId, projectTasks, members, canCreateTask, onClose, onChanged, onDeleted, onOpenTask }: TaskDrawerProps) => {
   const { user } = useAuth();
@@ -197,7 +197,7 @@ export const TaskDrawer = ({ taskId, projectTasks, members, canCreateTask, onClo
         {error && (
           <div className="flex flex-1 flex-col">
             <div className="flex justify-end p-3">
-              <button type="button" onClick={onClose} aria-label="Close task" className="rounded-md p-1.5 text-fg-subtle hover:bg-surface-tertiary hover:text-fg">
+              <button type="button" onClick={onClose} aria-label="Close task" className="inline-flex items-center justify-center rounded-md p-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-fg-subtle hover:bg-surface-tertiary hover:text-fg">
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
@@ -332,16 +332,16 @@ const DrawerBody = ({ task, titleId, saving, members, projectTasks, canCreateTas
             type="button"
             onClick={() => setSharing((v) => !v)}
             aria-expanded={sharing}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-fg-muted hover:bg-surface-tertiary hover:text-fg"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 pointer-coarse:min-h-11 text-xs font-semibold text-fg-muted hover:bg-surface-tertiary hover:text-fg"
           >
             <Share2 size={14} aria-hidden="true" /> Share
           </button>
           {caps.delete && !readOnly && (
-            <button type="button" onClick={onDelete} aria-label={`Delete ${task.identifier}`} className="rounded-lg p-1.5 text-fg-subtle hover:bg-danger-soft hover:text-danger">
+            <button type="button" onClick={onDelete} aria-label={`Delete ${task.identifier}`} className="inline-flex items-center justify-center rounded-lg p-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-fg-subtle hover:bg-danger-soft hover:text-danger">
               <Trash2 size={15} aria-hidden="true" />
             </button>
           )}
-          <button type="button" onClick={onClose} aria-label="Close task" className="rounded-lg p-1.5 text-fg-subtle hover:bg-surface-tertiary hover:text-fg">
+          <button type="button" onClick={onClose} aria-label="Close task" className="inline-flex items-center justify-center rounded-lg p-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-fg-subtle hover:bg-surface-tertiary hover:text-fg">
             <X size={16} aria-hidden="true" />
           </button>
         </div>
@@ -586,7 +586,7 @@ const Attachments = ({ task, canEdit, onReload }: { task: TaskDetail; canEdit: b
               type="button"
               onClick={() => inputRef.current?.click()}
               disabled={!!upload}
-              className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-fg-muted hover:bg-surface-tertiary hover:text-fg disabled:opacity-50"
+              className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 pointer-coarse:min-h-11 text-xs font-semibold text-fg-muted hover:bg-surface-tertiary hover:text-fg disabled:opacity-50"
             >
               <Paperclip size={13} aria-hidden="true" /> Attach file
             </button>

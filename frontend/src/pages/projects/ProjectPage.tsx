@@ -18,7 +18,7 @@ import { useWorkspace } from '../workspace/WorkspaceContext';
 import { ProjectStatusBadge } from './ProjectsPage';
 
 // Compact filter controls (selectClass is full-width for forms).
-const FILTER_SELECT = 'h-8 w-full rounded-lg border border-line bg-surface px-2.5 text-sm text-fg outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand-muted sm:w-auto';
+const FILTER_SELECT = 'h-8 pointer-coarse:h-11 w-full rounded-lg border border-line bg-surface px-2.5 text-sm text-fg outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand-muted sm:w-auto';
 
 /**
  * T.33 — one project: board / list / calendar / workload / overview, a filter
@@ -204,7 +204,7 @@ export const ProjectPage = () => {
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface">
       <header className="shrink-0 border-b border-line px-4 pt-4 sm:px-6">
-        <Link to={`/${workspaceId}/projects`} className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-fg-muted hover:text-fg">
+        <Link to={`/${workspaceId}/projects`} className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-fg-muted hover:text-fg pointer-coarse:-mt-3.5 pointer-coarse:-mb-1.5 pointer-coarse:py-3.5">
           <ArrowLeft size={13} aria-hidden="true" /> Projects
         </Link>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -236,7 +236,7 @@ export const ProjectPage = () => {
         {project.description && <p className="mt-1 line-clamp-2 max-w-3xl text-sm text-fg-muted">{project.description}</p>}
         {project.archived && <p className="mt-2 text-xs font-semibold text-warning">This project is archived — tasks are read-only.</p>}
         <Tabs
-          className="mt-3 overflow-x-auto border-b-0"
+          className="mt-3 border-b-0"
           label="Project views"
           idPrefix="project-view"
           value={view}
@@ -263,7 +263,7 @@ export const ProjectPage = () => {
               value={filters.q ?? ''}
               onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))}
               placeholder="Search tasks"
-              className="h-8 w-full rounded-lg border border-line bg-surface pl-8 pr-2 text-sm text-fg outline-none placeholder:text-fg-subtle focus:border-brand focus:ring-2 focus:ring-brand-muted"
+              className="h-8 pointer-coarse:h-11 w-full rounded-lg border border-line bg-surface pl-8 pr-2 text-sm text-fg outline-none placeholder:text-fg-subtle focus:border-brand focus:ring-2 focus:ring-brand-muted"
             />
           </label>
           <select aria-label="Filter by assignee" value={filters.assigneeId ?? ''} onChange={(e) => setFilters((f) => ({ ...f, assigneeId: e.target.value || undefined }))} className={FILTER_SELECT}>
@@ -294,10 +294,10 @@ export const ProjectPage = () => {
             value={filters.label ?? ''}
             onChange={(e) => setFilters((f) => ({ ...f, label: e.target.value }))}
             placeholder="Label"
-            className="h-8 w-28 rounded-lg border border-line bg-surface px-2.5 text-sm text-fg outline-none placeholder:text-fg-subtle focus:border-brand focus:ring-2 focus:ring-brand-muted"
+            className="h-8 pointer-coarse:h-11 w-28 rounded-lg border border-line bg-surface px-2.5 text-sm text-fg outline-none placeholder:text-fg-subtle focus:border-brand focus:ring-2 focus:ring-brand-muted"
           />
           {filtersActive && (
-            <button type="button" onClick={() => setFilters({})} className="text-xs font-semibold text-brand hover:underline">
+            <button type="button" onClick={() => setFilters({})} className="text-xs font-semibold text-brand hover:underline pointer-coarse:min-h-11 pointer-coarse:px-1">
               Clear filters
             </button>
           )}
