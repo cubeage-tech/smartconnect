@@ -4,10 +4,23 @@
     <meta charset="UTF-8" />
     <!-- T.39: edge-to-edge on notched phones (safe areas handled in CSS); the layout shrinks above on-screen keyboards. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-    <title>SmartConnect</title>
-    <meta name="description" content="SmartConnect Collab — team messaging, calls and collaboration." />
-    <meta name="theme-color" content="#0f2629" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0b1112" media="(prefers-color-scheme: dark)" />
+    <title>SmartConnect — Work together. Connect better.</title>
+    <meta name="description" content="SmartConnect brings team chat, channels, direct messages, audio and video calls, meetings, projects and tasks into one connected workspace. Built by Smart Software Services Pvt. Ltd., Pune." />
+    <!-- Link previews (Open Graph / Twitter). The public site is "/" (src/pages/landing). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SmartConnect" />
+    <meta property="og:title" content="SmartConnect — Connect Your Team. Simplify Your Work." />
+    <meta property="og:description" content="Chat, meetings, projects, tasks and more: everything your team needs to collaborate, communicate and get work done in one connected workspace." />
+    <meta property="og:image" content="/lapphone.png" />
+    <meta property="og:image:width" content="1672" />
+    <meta property="og:image:height" content="941" />
+    <meta property="og:image:alt" content="SmartConnect on a laptop and a phone" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SmartConnect — Connect Your Team. Simplify Your Work." />
+    <meta name="twitter:description" content="Chat, meetings, projects, tasks and more, in one connected workspace." />
+    <meta name="twitter:image" content="/lapphone.png" />
+    <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0f1c" media="(prefers-color-scheme: dark)" />
     <!-- Icons: the "S" emblem of the official logo (public/logo.png), made by scripts/generate-brand-assets.mjs. -->
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png" />
@@ -18,6 +31,26 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="SmartConnect" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "Smart Software Services Pvt. Ltd.",
+        "url": "https://smartsoftwareservice.com/",
+        "email": "hr@smartsoftwareservice.com",
+        "telephone": "+91 7066511234",
+        "foundingDate": "2016",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "406 Changbhale Heights, Jawalkar Nagar, Near Kalpataru Society, Phase-3, Pimple Gurav",
+          "addressLocality": "Pune",
+          "addressRegion": "Maharashtra",
+          "postalCode": "411061",
+          "addressCountry": "IN"
+        },
+        "founder": { "@type": "Person", "name": "Sanjay Wadatkar", "jobTitle": "Founder & CEO" }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

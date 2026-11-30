@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import { bcrypt } from '../../lib/passwordHash';
 import { logAuditEvent } from '../../lib/auditLog';
 import { HttpError } from '../../lib/httpError';
 import { prisma } from '../../lib/prisma';

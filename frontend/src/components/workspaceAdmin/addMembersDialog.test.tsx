@@ -76,6 +76,29 @@ describe('Add members — the unified dialog', () => {
     expect(api.get.mock.calls.filter(([url]) => url === '/api/workspaces/w1/member-candidates')).toHaveLength(1);
   });
 
+  it('Existing users: a failed load says so with Try again — never "No one found" — and the retry loads the people', async () => {
+    // e.g. the database behind the API is missing a migration: the server answers a generic 500.
+    let fail = true;
+    const base = api.get.getMockImplementation()!;
+    api.get.mockImplementation(async (url, config) => {
+      if (url === '/api/workspaces/w1/member-candidates' && fail) {
+        throw { isAxiosError: true, response: { status: 500, data: { error: 'Something went wrong on our side. Please try again.' } } };
+      }
+      return base(url, config);
+    });
+    const { dialog } = open();
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't load people");
+    expect(alert).toHaveTextContent('Something went wrong on our side. Please try again.');
+    expect(within(dialog).queryByText('No one found')).toBeNull();
+    expect(within(dialog).queryByText(/Nobody else has an active account yet/)).toBeNull();
+
+    fail = false;
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await within(dialog).findByRole('checkbox', { name: /Ada Lovelace/ })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
+
   it('opened on Invite new people: the cursor is in the addresses, and the people list is not loaded until its tab is shown', async () => {
     const { dialog } = open({ initialTab: 'new' });
     expect(tab(dialog, 'Invite new people')).toHaveAttribute('aria-selected', 'true');

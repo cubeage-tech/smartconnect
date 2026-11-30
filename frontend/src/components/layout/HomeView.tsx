@@ -71,7 +71,7 @@ export const HomeView = ({ channels, dms, onSelectChannel, onViewChange, unreadC
     <div className="flex h-full flex-1 flex-col overflow-y-auto bg-surface-secondary app-scrollbar">
       <div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8 md:py-10">
         {/* The workspace pulse — the one bold element on this page. */}
-        <header className="relative mb-8 overflow-hidden rounded-2xl bg-accent-900 px-6 py-7 text-white shadow-sm animate-fade-in md:px-9 md:py-9">
+        <header className="relative mb-8 overflow-hidden rounded-2xl bg-accent-900 bg-[radial-gradient(640px_260px_at_100%_0%,rgb(139_92_246/0.45),transparent_70%),linear-gradient(135deg,#1e3a8a_0%,#312e81_55%,#4c1d95_100%)] px-6 py-7 text-white shadow-lg animate-fade-in md:px-9 md:py-9">
           <div className="relative flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
             <div className="min-w-0">
               <p className="text-sm text-accent-200">
@@ -90,7 +90,7 @@ export const HomeView = ({ channels, dms, onSelectChannel, onViewChange, unreadC
                 <button
                   type="button"
                   onClick={() => onViewChange('directory?tab=People')}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#ffffff] px-3.5 py-2 pointer-coarse:min-h-11 text-sm font-semibold text-[#0c454b] transition-colors hover:bg-[#eef9fa] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#ffffff] px-3.5 py-2 pointer-coarse:min-h-11 text-sm font-semibold text-[#1e1b4b] transition-colors hover:bg-[#eef2ff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <Users size={15} aria-hidden="true" /> Find people
                 </button>
@@ -146,7 +146,7 @@ export const HomeView = ({ channels, dms, onSelectChannel, onViewChange, unreadC
               <div className="rounded-xl border border-dashed border-line bg-surface px-5 py-10 text-center">
                 <MessageSquare size={20} className="mx-auto mb-2 text-fg-subtle" aria-hidden="true" />
                 <p className="text-sm text-fg-muted">No conversations yet. Say hello to someone on your team.</p>
-                <button type="button" onClick={() => onViewChange('directory?tab=People')} className="mt-3 text-sm font-semibold text-brand hover:text-brand-hover">
+                <button type="button" onClick={() => onViewChange('directory?tab=People')} className="mt-3 inline-flex items-center text-sm font-semibold text-brand hover:text-brand-hover pointer-coarse:min-h-11 pointer-coarse:px-3">
                   Find people
                 </button>
               </div>
@@ -192,7 +192,7 @@ export const HomeView = ({ channels, dms, onSelectChannel, onViewChange, unreadC
           <section aria-labelledby="home-channels">
             <div className="mb-3 flex items-baseline justify-between">
               <h2 id="home-channels" className="text-base font-semibold text-fg">Your channels</h2>
-              <button type="button" onClick={() => onViewChange('directory')} className="text-sm font-medium text-brand transition-colors hover:text-brand-hover pointer-coarse:-my-3 pointer-coarse:py-3">
+              <button type="button" onClick={() => onViewChange('directory')} className="text-sm font-medium text-brand transition-colors hover:text-brand-hover pointer-coarse:-my-3 pointer-coarse:py-3 pointer-coarse:min-w-11">
                 See all
               </button>
             </div>

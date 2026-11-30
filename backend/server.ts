@@ -5,6 +5,7 @@ import { reportStorageCredentials } from './lib/cloudinary';
 import { startAttachmentSweeper } from './lib/attachments';
 import { isShuttingDown, markShuttingDown } from './lib/lifecycle';
 import { prisma } from './lib/prisma';
+import { reportSchemaStatus } from './lib/schemaCheck';
 import { closeRedis, redisEnabled } from './lib/redis';
 import { reconcileSharedWorkspace } from './lib/sharedWorkspace';
 import { startTaskJobs, stopTaskJobs } from './modules/tasks/tasks.jobs';
@@ -91,6 +92,9 @@ httpServer.listen(PORT, '0.0.0.0', () => {
   startTaskJobs();
   // Meeting scheduler: durable meeting reminders (MeetingReminder rows).
   startMeetingJobs();
+  // A database missing migrations fails only the features that use them, each
+  // with a generic 500: say so once, clearly, at startup (read-only check).
+  if (NODE_ENV !== 'test') void reportSchemaStatus(prisma);
   reconcileSharedWorkspace()
     .then((r) => console.log(`SmartConnect Collab ready (${r.channelIds.length} channels; ${r.membersAdded} member(s) added).`))
     .catch((err) => console.error('SmartConnect Collab reconcile failed:', err));

@@ -112,7 +112,7 @@ const gridColsClass = (tileCount: number): string => {
 
 const controlClass = (active: boolean, danger = false) =>
   `flex h-11 w-11 items-center justify-center rounded-full transition-colors active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300 ${
-    danger ? 'bg-[#e5484d] text-white hover:bg-[#d13d42]' : active ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-white text-[#0b1112] hover:bg-white/90'
+    danger ? 'bg-[#e5484d] text-white hover:bg-[#d13d42]' : active ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-white text-[#0a0f1c] hover:bg-white/90'
   }`;
 
 export interface CallMediaChoice {
@@ -763,7 +763,7 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
 
   return (
     // theme-fixed: the call screen is dark by design in both themes (index.css).
-    <div role="dialog" aria-modal="true" aria-label={callLabel} className="theme-fixed fixed inset-0 z-[200] flex flex-col bg-[#0b1112] text-white animate-fade-in">
+    <div role="dialog" aria-modal="true" aria-label={callLabel} className="theme-fixed fixed inset-0 z-[200] flex flex-col bg-[#0a0f1c] text-white animate-fade-in">
       {/* Top bar */}
       <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-4">
         <div className="flex min-w-0 items-center gap-2.5 text-sm">
@@ -863,7 +863,7 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
                     <button
                       type="button"
                       onClick={handleEndCall}
-                      className="rounded-lg bg-white px-5 py-2 text-sm font-semibold text-[#0b1112] transition hover:bg-white/90 active:scale-95"
+                      className="rounded-lg bg-white px-5 py-2 text-sm font-semibold text-[#0a0f1c] transition hover:bg-white/90 active:scale-95"
                     >
                       Close
                     </button>
@@ -1098,7 +1098,7 @@ const DeviceMenu = ({ callType, onSelect, onClose }: { callType: CallType; onSel
           {mics.length > 0 && (
             <label className="block text-xs text-white/60">
               Microphone
-              <select onChange={(e) => onSelect('audioinput', e.target.value)} defaultValue="" className="mt-1 block w-full rounded-md border border-white/10 bg-[#0b1112] px-2 py-1.5 text-sm text-white">
+              <select onChange={(e) => onSelect('audioinput', e.target.value)} defaultValue="" className="mt-1 block w-full rounded-md border border-white/10 bg-[#0a0f1c] px-2 py-1.5 text-sm text-white">
                 <option value="" disabled>Choose a microphone</option>
                 {mics.map((d, i) => (
                   <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Microphone ${i + 1}`}</option>
@@ -1109,7 +1109,7 @@ const DeviceMenu = ({ callType, onSelect, onClose }: { callType: CallType; onSel
           {callType === 'video' && cams.length > 0 && (
             <label className="block text-xs text-white/60">
               Camera
-              <select onChange={(e) => onSelect('videoinput', e.target.value)} defaultValue="" className="mt-1 block w-full rounded-md border border-white/10 bg-[#0b1112] px-2 py-1.5 text-sm text-white">
+              <select onChange={(e) => onSelect('videoinput', e.target.value)} defaultValue="" className="mt-1 block w-full rounded-md border border-white/10 bg-[#0a0f1c] px-2 py-1.5 text-sm text-white">
                 <option value="" disabled>Choose a camera</option>
                 {cams.map((d, i) => (
                   <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>

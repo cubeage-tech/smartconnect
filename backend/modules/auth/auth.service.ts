@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import { bcrypt } from '../../lib/passwordHash';
 import jwt from 'jsonwebtoken';
 import { Prisma } from '@prisma/client';
 import { APP_URL, JWT_SECRET } from '../../config/env';

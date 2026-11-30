@@ -2,6 +2,7 @@ import { CheckCircle2, KeyRound, ShieldAlert } from 'lucide-react';
 import { FormEvent, ReactNode, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Field, TextInput } from '../../components/ui';
+import { AuthIcon, AuthLayout } from '../../components/auth/AuthLayout';
 import { errorMessage, teamManagementApi } from '../../lib/api';
 
 /**
@@ -24,15 +25,11 @@ const readToken = (hash: string) => {
 };
 
 const Card = ({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) => (
-  <div className="min-h-screen bg-surface-secondary flex items-center justify-center p-4">
-    <main className="bg-surface border border-line rounded-2xl shadow-xl max-w-md w-full p-6 sm:p-8 space-y-6">
-      <div className="flex flex-col items-center text-center gap-3">
-        <div className="w-12 h-12 rounded-xl bg-brand-muted text-brand flex items-center justify-center" aria-hidden="true">{icon}</div>
-        <h1 className="text-2xl font-bold text-fg tracking-tight">{title}</h1>
-      </div>
-      {children}
-    </main>
-  </div>
+  <AuthLayout center>
+    <AuthIcon>{icon}</AuthIcon>
+    <h1 className="au-title mb-5">{title}</h1>
+    <div className="space-y-5 text-left">{children}</div>
+  </AuthLayout>
 );
 
 export const ActivateAccountPage = () => {
@@ -57,7 +54,7 @@ export const ActivateAccountPage = () => {
         <p className="text-sm text-fg-muted text-center">
           Sign in with <strong className="text-fg">{activatedAs}</strong> and the password you just chose. The temporary password no longer works.
         </p>
-        <Link to="/login" className="flex items-center justify-center h-10 rounded-xl bg-brand text-white text-sm font-semibold">
+        <Link to="/login" className="au-submit">
           Go to sign in
         </Link>
       </Card>
@@ -70,7 +67,9 @@ export const ActivateAccountPage = () => {
         <p className="text-sm text-fg-muted text-center">
           Open the full link exactly as your administrator shared it, or ask them for a new invitation.
         </p>
-        <Link to="/login" className="block text-center text-sm font-semibold text-brand">Back to sign in</Link>
+        <div className="text-center">
+          <Link to="/login" className="au-link">Back to sign in</Link>
+        </div>
       </Card>
     );
   }
@@ -109,7 +108,7 @@ export const ActivateAccountPage = () => {
         <Field label="Confirm new password" error={mismatch ? 'The passwords do not match.' : null}>
           <TextInput type="password" autoComplete="new-password" maxLength={MAX} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
         </Field>
-        <Button type="submit" className="w-full" loading={busy} disabled={!ready}>
+        <Button type="submit" className="w-full h-12 text-[15px]" loading={busy} disabled={!ready}>
           Activate account
         </Button>
       </form>

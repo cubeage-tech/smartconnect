@@ -10,7 +10,8 @@
 #   LOAD_SESSIONS       sessions JSON written by the seed
 #   LOAD_OUT            output directory
 # Optional: NODE_FLAGS (e.g. --cpu-prof --cpu-prof-dir=DIR), INSTANCES (default 2), BASE_PORT (4401), DB_POOL (10 per instance),
-#   PSQL (psql binary), PG_ADMIN_URL (postgresql://…@localhost:port, for the probe), K6 (k6 binary), STAGES (JSON)
+#   PSQL (psql binary), PG_ADMIN_URL (postgresql://…@localhost:port, for the probe), K6 (k6 binary), STAGES (JSON),
+#   SCRIPT (k6 script in this folder: chat.k6.js (default) or launch.k6.js, which also needs LAUNCH — see README)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -72,7 +73,7 @@ fi
 
 [ -n "${STAGES:-}" ] && export STAGES
 BASE_URLS="$(IFS=,; echo "${URLS[*]}")" SESSIONS="$LOAD_SESSIONS" \
-  "$K6" run --quiet --summary-export "$LOAD_OUT/summary.json" "$HERE/chat.k6.js" >"$LOAD_OUT/k6.txt" 2>&1 || echo "k6 exited with $? (thresholds may have failed)"
+  "$K6" run --quiet --summary-export "$LOAD_OUT/summary.json" "$HERE/${SCRIPT:-chat.k6.js}" >"$LOAD_OUT/k6.txt" 2>&1 || echo "k6 exited with $? (thresholds may have failed)"
 
 # Errors the instances logged during the run (no request bodies or tokens are logged).
 grep -iE "error|unhandled|uncaught" "$LOAD_OUT"/instance-*.log | grep -v "prisma:query" | head -50 >"$LOAD_OUT/instance-errors.txt" || true

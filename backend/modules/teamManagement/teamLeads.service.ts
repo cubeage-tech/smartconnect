@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import { bcrypt } from '../../lib/passwordHash';
 import { AccountInvitationStatus, AccountTier, Prisma } from '@prisma/client';
 import { APP_URL } from '../../config/env';
 import { logAuditEvent } from '../../lib/auditLog';

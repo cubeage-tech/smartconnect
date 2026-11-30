@@ -92,7 +92,7 @@ export const DMsView = ({
             <button
               type="button"
               onClick={onNewConversation}
-              className="px-6 py-2.5 bg-violet-600 text-white font-semibold rounded-lg hover:bg-violet-700"
+              className="min-h-11 px-6 py-2.5 bg-brand text-on-brand font-semibold rounded-xl shadow-sm hover:bg-brand-hover transition-colors"
             >
               Find teammates
             </button>

@@ -44,6 +44,12 @@ export const signUp = async (page: Page, user: E2EUser) => {
   ).toString();
   expect(out.trim().split('\n').filter(Boolean), 'exactly one account created').toHaveLength(1);
   await logIn(page, user);
+  // Signed in for real before returning: the session token is stored once the
+  // server has checked the password. (logIn itself returns after the click —
+  // some tests expect a refused sign-in.) Reading the token right after the
+  // click used to work only because password checks blocked the server's event
+  // loop long enough; they now run on worker threads.
+  await expect.poll(() => pageToken(page), { message: 'signed in after sign-up' }).toBeTruthy();
 };
 
 /** Logs in through the real form. */

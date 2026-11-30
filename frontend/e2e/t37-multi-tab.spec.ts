@@ -154,7 +154,9 @@ test('three users in three tabs of one browser profile: separate identities, req
   await test.step('8. a normal tab in the same profile is unaffected: it uses the shared sign-in, which nobody wrote', async () => {
     const shared = await context.newPage();
     await shared.goto('/');
-    await shared.waitForURL(/\/login/);
+    // Signed out: "/" is the public website for visitors without a session (it used to redirect to /login).
+    await expect(shared.getByRole('heading', { level: 1, name: 'Connect Your Team. Simplify Your Work.' })).toBeVisible();
+    await expect(shared).toHaveURL(/\/$/);
     await expect(panel(shared)).toContainText('Shared sign-in');
     await shared.close();
   });

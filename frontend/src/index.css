@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 
 /*
@@ -9,10 +9,12 @@
  * `rounded-xl`, `shadow-lg`, `ease-out` …) AND a CSS custom property, so the
  * dark theme (html.dark, below) only redefines variables.
  *
- * Identity: a deep teal-cyan accent (hue ≈ 190) on teal-tinted neutrals.
- * Chosen to be distinct from the purples, indigos and blues of other team
- * tools; contrast verified — accent-600 on white 4.9:1 (AA text), accent-400
- * on the dark surface 7.3:1, fg-subtle 4.9:1 (light) / 5.0:1 (dark).
+ * Identity (launch, matching the public website): brand blue #2563EB for
+ * primary actions, an indigo accent scale (#6366F1 at 500) with purple
+ * #8B5CF6 for highlights, deep navy #0F172A for text and the sidebar, on
+ * cool lavender-tinted neutrals; type is Plus Jakarta Sans. Contrast:
+ * brand on white 5.2:1 (AA text), fg-subtle on white 4.8:1; dark theme —
+ * brand (indigo-400) on the surface 6.1:1, fg-subtle 4.7:1.
  *
  * Layers:
  *  1. Accent scale (--color-accent-*). The legacy `violet-*` / `purple-*`
@@ -23,18 +25,18 @@
  *  3. Shape, depth and motion: radii, shadows, easing, durations, z-layers.
  */
 @theme {
-  /* 1 — Accent: SmartConnect teal, 50 (lightest) to 950 */
-  --color-accent-50: #eef9fa;
-  --color-accent-100: #d5f0f2;
-  --color-accent-200: #abe0e4;
-  --color-accent-300: #76cad1;
-  --color-accent-400: #3faeb8;
-  --color-accent-500: #1a939e;
-  --color-accent-600: #0b7c86;
-  --color-accent-700: #086a73;
-  --color-accent-800: #0a545b;
-  --color-accent-900: #0c454b;
-  --color-accent-950: #062b30;
+  /* 1 — Accent: SmartConnect indigo, 50 (lightest) to 950 */
+  --color-accent-50: #eef2ff;
+  --color-accent-100: #e0e7ff;
+  --color-accent-200: #c7d2fe;
+  --color-accent-300: #a5b4fc;
+  --color-accent-400: #818cf8;
+  --color-accent-500: #6366f1;
+  --color-accent-600: #4f46e5;
+  --color-accent-700: #4338ca;
+  --color-accent-800: #3730a3;
+  --color-accent-900: #312e81;
+  --color-accent-950: #1e1b4b;
 
   /* Legacy aliases (existing class names render in the accent). */
   --color-violet-50: var(--color-accent-50);
@@ -61,27 +63,27 @@
 
   /* 2 — Surfaces: primary content, app background, nested panels */
   --color-surface: #ffffff;
-  --color-surface-secondary: #f6f8f8;
-  --color-surface-tertiary: #edf1f1;
+  --color-surface-secondary: #f7f7fb;
+  --color-surface-tertiary: #eff0f6;
   --color-surface-raised: #ffffff;
 
   /* Borders, lightest to most emphasized */
-  --color-border-subtle: #e6ebeb;
-  --color-border-default: #dbe2e2;
-  --color-border-strong: #c2cbcb;
+  --color-border-subtle: #e8e9f1;
+  --color-border-default: #dcdeea;
+  --color-border-strong: #c4c7d6;
 
   /* Brand / primary actions */
-  --color-brand: var(--color-accent-600);
-  --color-brand-hover: var(--color-accent-700);
+  --color-brand: #2563eb;
+  --color-brand-hover: #1d4ed8;
   --color-brand-soft: var(--color-accent-50);
   --color-brand-muted: var(--color-accent-100);
   --color-on-brand: #ffffff;
   /* Foreground (text): primary, secondary, tertiary */
-  --color-fg: #14191a;
-  --color-fg-muted: #465153;
-  --color-fg-subtle: #667274;
+  --color-fg: #0f172a;
+  --color-fg-muted: #475569;
+  --color-fg-subtle: #64748b;
   /* The app-wide default hairline */
-  --color-line: #e1e6e6;
+  --color-line: #e3e5ee;
   /* Status — each its own hue family, never the accent */
   --color-danger: #c23535;
   --color-danger-hover: #a52a2a;
@@ -95,14 +97,14 @@
   /* Presence */
   --color-presence-online: #1f9d5c;
   --color-presence-away: #c9891a;
-  /* Chrome: the workspace sidebar is deep teal-ink */
-  --color-sidebar: #0f2629;
+  /* Chrome: the workspace sidebar is deep navy */
+  --color-sidebar: #0f172a;
   --color-sidebar-hover: rgb(255 255 255 / 0.07);
-  --color-sidebar-active: rgb(63 174 184 / 0.22);
-  --color-sidebar-fg: #e3eeee;
-  --color-sidebar-fg-muted: #9db3b4;
+  --color-sidebar-active: rgb(99 102 241 / 0.26);
+  --color-sidebar-fg: #e2e8f0;
+  --color-sidebar-fg-muted: #94a3b8;
   --color-focus: var(--color-accent-500);
-  --color-overlay: rgb(10 18 20 / 0.45);
+  --color-overlay: rgb(15 23 42 / 0.5);
 
   /* 3 — Shape: a small, consistent radius set */
   --radius-xs: 3px;
@@ -114,12 +116,12 @@
   --radius-3xl: 18px;
 
   /* Depth: hairline-first; shadows only lift floating layers */
-  --shadow-xs: 0 1px 1px rgb(16 24 26 / 0.04);
-  --shadow-sm: 0 1px 2px rgb(16 24 26 / 0.06);
-  --shadow-md: 0 2px 6px rgb(16 24 26 / 0.07), 0 1px 2px rgb(16 24 26 / 0.04);
-  --shadow-lg: 0 8px 20px rgb(16 24 26 / 0.09), 0 2px 6px rgb(16 24 26 / 0.05);
-  --shadow-xl: 0 14px 32px rgb(16 24 26 / 0.13), 0 4px 10px rgb(16 24 26 / 0.06);
-  --shadow-2xl: 0 24px 56px rgb(16 24 26 / 0.18);
+  --shadow-xs: 0 1px 1px rgb(15 23 42 / 0.04);
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.06);
+  --shadow-md: 0 2px 6px rgb(15 23 42 / 0.07), 0 1px 2px rgb(15 23 42 / 0.04);
+  --shadow-lg: 0 10px 24px -6px rgb(30 27 75 / 0.14), 0 2px 6px rgb(15 23 42 / 0.05);
+  --shadow-xl: 0 18px 36px -8px rgb(30 27 75 / 0.18), 0 4px 10px rgb(15 23 42 / 0.06);
+  --shadow-2xl: 0 28px 60px -12px rgb(30 27 75 / 0.26);
 
   /* Motion: fast, purposeful (reduced-motion handled at the bottom) */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -136,7 +138,7 @@
   --animate-sheet-in: sheet-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 
   /* Typography */
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -177,7 +179,7 @@
 .slack-scrollbar,
 .app-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgb(16 24 26 / 0.18) transparent;
+  scrollbar-color: rgb(15 23 42 / 0.18) transparent;
 }
 .slack-scrollbar::-webkit-scrollbar,
 .app-scrollbar::-webkit-scrollbar {
@@ -190,14 +192,14 @@
 }
 .slack-scrollbar::-webkit-scrollbar-thumb,
 .app-scrollbar::-webkit-scrollbar-thumb {
-  background: rgb(16 24 26 / 0.14);
+  background: rgb(15 23 42 / 0.14);
   border-radius: 10px;
   border: 3px solid transparent;
   background-clip: padding-box;
 }
 .slack-scrollbar::-webkit-scrollbar-thumb:hover,
 .app-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgb(16 24 26 / 0.26);
+  background: rgb(15 23 42 / 0.26);
   background-clip: padding-box;
 }
 .slack-scrollbar::-webkit-scrollbar-corner,
@@ -399,22 +401,22 @@ html.theme-transition *::after {
 html.dark {
   color-scheme: dark;
   /* Surfaces step up in lightness (elevation reads as lightness, not shadow) */
-  --color-surface: #141a1b;
-  --color-surface-secondary: #0e1213;
-  --color-surface-tertiary: #1c2324;
-  --color-surface-raised: #1b2223;
-  --color-border-subtle: #212a2c;
-  --color-border-default: #2b3537;
-  --color-border-strong: #3a4649;
+  --color-surface: #141a29;
+  --color-surface-secondary: #0d1220;
+  --color-surface-tertiary: #1c2335;
+  --color-surface-raised: #1a2133;
+  --color-border-subtle: #222a3d;
+  --color-border-default: #2c3549;
+  --color-border-strong: #3b465c;
   --color-brand: var(--color-accent-400);
   --color-brand-hover: var(--color-accent-300);
-  --color-brand-soft: rgb(63 174 184 / 0.13);
-  --color-brand-muted: rgb(63 174 184 / 0.24);
-  --color-on-brand: #06191b;
-  --color-fg: #ebefef;
-  --color-fg-muted: #a5b0b2;
-  --color-fg-subtle: #7e8b8e;
-  --color-line: #263032;
+  --color-brand-soft: rgb(129 140 248 / 0.14);
+  --color-brand-muted: rgb(129 140 248 / 0.26);
+  --color-on-brand: #0b1020;
+  --color-fg: #eceff5;
+  --color-fg-muted: #a8b1c2;
+  --color-fg-subtle: #8089a0;
+  --color-line: #262f43;
   --color-danger: #f06b6e;
   --color-danger-hover: #f58f91;
   --color-danger-soft: rgb(240 107 110 / 0.13);
@@ -426,11 +428,11 @@ html.dark {
   --color-info-soft: rgb(122 166 255 / 0.13);
   --color-presence-online: #43d18b;
   --color-presence-away: #f2a93b;
-  --color-sidebar: #0b1112;
+  --color-sidebar: #0a0f1c;
   --color-sidebar-hover: rgb(255 255 255 / 0.06);
-  --color-sidebar-active: rgb(63 174 184 / 0.2);
-  --color-sidebar-fg: #dfe8e8;
-  --color-sidebar-fg-muted: #8fa3a5;
+  --color-sidebar-active: rgb(129 140 248 / 0.22);
+  --color-sidebar-fg: #e2e8f0;
+  --color-sidebar-fg-muted: #94a3b8;
   --color-focus: var(--color-accent-300);
   --color-overlay: rgb(0 0 0 / 0.6);
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);

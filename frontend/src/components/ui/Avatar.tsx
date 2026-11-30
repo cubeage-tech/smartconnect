@@ -9,7 +9,7 @@ import { initialsOf, useAvatarUrl, usePerson } from '../../lib/people';
  * meets 4.5:1. Optional presence dot with a ring in the surface colour; the
  * presence is also given as text for assistive technology.
  */
-const SWATCHES = ['#0b7c86', '#3a6ea5', '#7a5195', '#a8456b', '#b25a2b', '#5f7d2e', '#2e7d5b', '#5a6270', '#8a6a1f', '#4b5fbf'];
+const SWATCHES = ['#4f46e5', '#3a6ea5', '#7a5195', '#a8456b', '#b25a2b', '#5f7d2e', '#2e7d5b', '#5a6270', '#8a6a1f', '#4b5fbf'];
 
 const hash = (value: string) => {
   let h = 0;

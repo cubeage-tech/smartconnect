@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import { bcrypt } from './passwordHash';
 import { HttpError } from './httpError';
 import { isValidEmail } from './email';
 import { findLoginOrUsernameClash } from './identity';

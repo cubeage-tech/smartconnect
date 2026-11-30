@@ -45,6 +45,27 @@ Postgres connections, Redis round-trip and ops/s every 2 s),
 Leave `LOAD_REDIS_URL` unset with `INSTANCES=1` for the single-instance,
 in-memory baseline.
 
+## Launch scenario (`launch.k6.js`)
+
+The account and workspace flows of a launch audience, on the same seeded
+database (staged 10 → 25 → 50 → 100 → 200 → 300 virtual users by default):
+Team Leads browse and search registered people and invite them; newcomers
+sign up and sign in with a password; members restore their session, switch
+through their workspaces (channels, notifications, people, projects, tasks)
+and accept invitations. Each virtual user has its own client address
+(`X-Forwarded-For`, honoured in production as behind Render's proxy), so the
+per-IP sign-in and sign-up limits stay on and apply per person.
+
+```sh
+# after seeding (step 2 above): real passwords for the seeded accounts, and Team Leads with a workspace each
+DATABASE_URL=postgresql://test@localhost:55448/ovn_load JWT_SECRET="$(cat /tmp/load/jwt.secret)" \
+  CLOUDINARY_CLOUD_NAME=x CLOUDINARY_API_KEY=x CLOUDINARY_API_SECRET=x \
+  npx tsx loadtest/prepare-launch.ts 30 /tmp/load/launch.json
+SCRIPT=launch.k6.js LAUNCH=/tmp/load/launch.json INSTANCES=1 \
+LOAD_DATABASE_URL=postgresql://test@localhost:55448/ovn_load LOAD_JWT_SECRET_FILE=/tmp/load/jwt.secret \
+LOAD_SESSIONS=/tmp/load/sessions.json LOAD_OUT=/tmp/load/launch1 bash ./loadtest/run.sh
+```
+
 ## Reading the numbers
 
 The load generator, both instances, Postgres and Redis share one machine, so

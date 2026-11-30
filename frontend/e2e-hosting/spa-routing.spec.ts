@@ -38,6 +38,72 @@ const watchBuildFiles = (page: Page) => {
 
 const signIn = (page: Page) => page.getByRole('button', { name: 'Sign In' });
 
+/**
+ * Records, from the very first paint, whether the sign-in form or a /login
+ * address ever appeared — so a brief flash of the login page counts as a
+ * failure, not just where the page ends up.
+ */
+const watchForSignIn = async (page: Page) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __sawSignIn: string[] };
+    w.__sawSignIn = [];
+    const check = () => {
+      if (location.pathname.startsWith('/login')) w.__sawSignIn.push(`url ${location.pathname}`);
+      if ([...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Sign In')) w.__sawSignIn.push('form');
+    };
+    new MutationObserver(check).observe(document, { childList: true, subtree: true });
+  });
+  return () => page.evaluate(() => (window as unknown as { __sawSignIn: string[] }).__sawSignIn);
+};
+
+test.describe('"/" — the public website for a visitor without a session', () => {
+  const headline = (page: Page) => page.getByRole('heading', { level: 1, name: 'Connect Your Team. Simplify Your Work.' });
+
+  test('a fresh browser opens the landing page first, with no sign-in flash, and keeps it on refresh', async ({ page }) => {
+    const failed = watchBuildFiles(page);
+    const sawSignIn = await watchForSignIn(page);
+    expectApp(await page.goto('/'), '/');
+    await expect(headline(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    expectApp(await page.reload(), '/ refresh');
+    await expect(headline(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    expect(await sawSignIn()).toEqual([]);
+    expect(failed).toEqual([]);
+  });
+
+  test('an in-page address (/#contact) opens the landing page at that section', async ({ page }) => {
+    expectApp(await page.goto('/#contact'), '/#contact');
+    await expect(headline(page)).toBeAttached();
+    await expect(page.locator('#contact')).toBeInViewport();
+  });
+
+  test('from the landing page, Log in and Get Started reach their pages and Back returns', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('banner').getByRole('link', { name: 'Log in' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(signIn(page)).toBeVisible();
+    await page.goBack();
+    await expect(headline(page)).toBeVisible();
+    await page.getByRole('main').getByRole('link', { name: 'Get Started Free' }).first().click();
+    await expect(page).toHaveURL(/\/signup$/);
+  });
+
+  test.describe('with the service worker running', () => {
+    test.use({ serviceWorkers: 'allow' });
+    test('repeat visits controlled by the service worker still open the landing page', async ({ page }) => {
+      await page.goto('/');
+      await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+      const sawSignIn = await watchForSignIn(page);
+      await page.reload();
+      await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+      await expect(headline(page)).toBeVisible();
+      await expect(page).toHaveURL(/\/$/);
+      expect(await sawSignIn()).toEqual([]);
+    });
+  });
+});
+
 test.describe('public pages: open directly, then refresh', () => {
   test('/login', async ({ page }) => {
     const failed = watchBuildFiles(page);
@@ -94,7 +160,7 @@ test.describe('public pages: open directly, then refresh', () => {
 });
 
 test.describe('signed-in pages: open directly and refresh — the app boots and asks a visitor without a session to sign in', () => {
-  for (const path of ['/admin', '/admin/users', '/dashboard', '/channels', `/${UUID}/home`, `/${UUID}/c/${UUID}`, `/${UUID}/settings`, `/${UUID}/projects/${UUID}`]) {
+  for (const path of ['/admin', '/dashboard', '/channels', `/${UUID}/home`, `/${UUID}/c/${UUID}`, `/${UUID}/settings`, `/${UUID}/projects/${UUID}`]) {
     test(path, async ({ page }) => {
       const failed = watchBuildFiles(page);
       expectApp(await page.goto(path), path);
@@ -106,6 +172,16 @@ test.describe('signed-in pages: open directly and refresh — the app boots and 
       expect(failed).toEqual([]);
     });
   }
+});
+
+test('an address the app does not have (e.g. /admin/users) opens the public home page for a visitor without a session', async ({ page }) => {
+  // The catch-all route sends unknown addresses to "/", which is the landing page when signed out
+  // (signed-in people still land in their workspace from there).
+  const failed = watchBuildFiles(page);
+  expectApp(await page.goto('/admin/users'), '/admin/users');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Connect Your Team. Simplify Your Work.' })).toBeVisible();
+  expect(failed).toEqual([]);
 });
 
 test('build files are served as themselves; missing files are a real 404, never the HTML page', async ({ page, request }) => {

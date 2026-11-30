@@ -168,7 +168,17 @@ const check = async (p: Page, vp: Vp, name: string) => {
   const dialog = p.getByRole('dialog').last();
   await expect.soft(dialog, `${where}: opens`).toBeVisible();
   if (!(await dialog.isVisible())) return;
-  await p.waitForTimeout(250);
+  // Measure the settled dialog, not a frame of its entrance (sheet-in / scale-in):
+  // wait for every finite animation to end (spinners run forever and are skipped).
+  // A fixed pause could land on the last frame of the ease-out — 43.99997 px for a 44 px target.
+  await p.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)))
+        .map((animation) => animation.finished.catch(() => undefined))
+    )
+  );
   const m = await measure(p);
   const viewport = { left: 0, top: 0, right: m.vw, bottom: m.vh };
   expect.soft(m.overflowX, `${where}: page overflow`).toBeLessThanOrEqual(0);

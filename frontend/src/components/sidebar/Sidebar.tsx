@@ -135,7 +135,7 @@ export const Sidebar = ({
             <div className="min-w-0 flex flex-col">
               <span className="font-semibold text-[14px] truncate tracking-[-0.01em]">{workspace?.name || 'Workspace'}</span>
               <span className="text-[11px] text-sidebar-fg-muted tabular-nums">
-                {workspace?._count?.members ?? 0} members
+                {workspace?._count?.members ?? 0} {(workspace?._count?.members ?? 0) === 1 ? 'member' : 'members'}
               </span>
             </div>
             {hasWorkspaceActions && (
@@ -257,7 +257,7 @@ export const Sidebar = ({
               <button
                 type="button"
                 onClick={() => setShowCreateChannel(true)}
-                className="p-1.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 hover:bg-sidebar-hover rounded-lg transition-all text-sidebar-fg-muted hover:text-white active:scale-95"
+                className="inline-flex items-center justify-center p-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100 focus-visible:opacity-100 hover:bg-sidebar-hover rounded-lg transition-all text-sidebar-fg-muted hover:text-white active:scale-95"
                 title="Create a channel"
                 aria-label="Create a channel"
               >
@@ -327,9 +327,11 @@ export const Sidebar = ({
               <ChevronDown size={12} className={`text-sidebar-fg-muted transition-transform ${collapsedDMs ? '-rotate-90' : ''}`} />
             </button>
             <span className="text-[12px] font-medium text-sidebar-fg-muted flex-1 px-1.5 cursor-default">Direct Messages</span>
+            {/* Shown on touch screens (no hover there); revealed on hover or keyboard focus with a mouse. */}
             <button
+              type="button"
               onClick={() => setComposing(true)}
-              className="p-1.5 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-sidebar-hover rounded-lg transition-all text-sidebar-fg-muted hover:text-white"
+              className="inline-flex items-center justify-center p-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100 focus-visible:opacity-100 hover:bg-sidebar-hover rounded-lg transition-all text-sidebar-fg-muted hover:text-white"
               title="Start a new conversation"
               aria-label="Start a new conversation"
             >

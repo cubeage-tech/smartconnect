@@ -1,10 +1,20 @@
 import { createHmac } from 'crypto';
 import request from 'supertest';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 // A small participant cap for this file only (read when the call handlers load).
-vi.hoisted(() => {
+// The backend suite runs every file in ONE process (singleFork), and each file
+// loads the handlers afresh: the variable must be put back afterwards, or every
+// later file runs with a 2-person cap — e.g. meeting-room.test.ts's three-person
+// room was then refused (call_full) whenever this file happened to run first.
+const previousCap = vi.hoisted(() => {
+  const previous = process.env.CALL_MAX_PARTICIPANTS;
   process.env.CALL_MAX_PARTICIPANTS = '2';
+  return previous;
+});
+afterAll(() => {
+  if (previousCap === undefined) delete process.env.CALL_MAX_PARTICIPANTS;
+  else process.env.CALL_MAX_PARTICIPANTS = previousCap;
 });
 
 import { app } from '../app';

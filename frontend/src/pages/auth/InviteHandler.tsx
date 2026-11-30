@@ -3,6 +3,7 @@ import { ArrowRight, Loader2, MailPlus, MailWarning } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { AuthIcon, AuthLayout } from '../../components/auth/AuthLayout';
 import { Button } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { isInvitationToken } from '../../lib/invitationToken';
@@ -116,64 +117,61 @@ export const InviteHandler = () => {
     // The invited address has no account yet, or is not the signed-in one.
     const otherAccount = !invitation.isExistingUser || (!!signedInAs && signedInAs !== invitation.email.trim().toLowerCase());
     return (
-      <div className="min-h-screen bg-[#faf9fa] flex items-center justify-center p-4 font-sans">
-        <div className="bg-white p-8 lg:p-10 rounded-2xl shadow-xl max-w-md w-full border border-gray-100 text-center">
-          <div className="w-16 h-16 bg-brand-soft text-brand rounded-full flex items-center justify-center mx-auto mb-6">
-            {otherAccount ? <MailWarning size={32} aria-hidden="true" /> : <MailPlus size={32} aria-hidden="true" />}
-          </div>
-          {otherAccount ? (
-            <>
-              <h2 className="text-2xl font-semibold text-gray-900 mb-2">This invitation is for another account</h2>
-              <p className="text-gray-500 font-medium text-sm mb-8">
-                It was sent to <strong>{invitation.email}</strong>
-                {user.email ? <>, but you're signed in as <strong>{user.email}</strong></> : null}. Sign out, then open the link again.
-              </p>
-              <a href="/" className="inline-flex items-center gap-2 text-sm font-bold text-brand hover:text-brand-hover">
-                Back to SmartConnect <ArrowRight size={16} />
-              </a>
-            </>
-          ) : (
-            <>
-              <h2 className="text-2xl font-semibold text-gray-900 mb-2">Join {invitation.workspaceName}</h2>
-              <p className="text-gray-500 font-medium text-sm mb-1">
-                You've been invited to join <strong>{invitation.workspaceName}</strong> as a member. Your other workspaces stay as they are.
-              </p>
-              <p className="text-gray-400 text-xs mb-8">Invitation for {invitation.email}</p>
-              <div className="flex justify-center gap-2">
-                <Button variant="secondary" onClick={decline} loading={busy === 'decline'} disabled={busy !== null}>
-                  Decline
-                </Button>
-                <Button onClick={accept} loading={busy === 'accept'} disabled={busy !== null}>
-                  Accept invitation
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+      <AuthLayout center>
+        <AuthIcon>{otherAccount ? <MailWarning size={26} /> : <MailPlus size={26} />}</AuthIcon>
+        {otherAccount ? (
+          <>
+            <h1 className="au-title">This invitation is for another account</h1>
+            <p className="au-subtitle mb-6">
+              It was sent to <strong className="text-fg [overflow-wrap:anywhere]">{invitation.email}</strong>
+              {user.email ? <>, but you're signed in as <strong className="text-fg [overflow-wrap:anywhere]">{user.email}</strong></> : null}. Sign out, then open the link again.
+            </p>
+            <a href="/" className="au-link">
+              Back to SmartConnect <ArrowRight size={16} aria-hidden="true" />
+            </a>
+          </>
+        ) : (
+          <>
+            <h1 className="au-title">Join {invitation.workspaceName}</h1>
+            <p className="au-subtitle">
+              You've been invited to join <strong className="text-fg">{invitation.workspaceName}</strong> as a member. Your other workspaces stay as they are.
+            </p>
+            <p className="au-hint mb-7 [overflow-wrap:anywhere]">Invitation for {invitation.email}</p>
+            <div className="flex flex-col-reverse justify-center gap-2 sm:flex-row">
+              <Button variant="secondary" className="h-12 sm:min-w-32" onClick={decline} loading={busy === 'decline'} disabled={busy !== null}>
+                Decline
+              </Button>
+              <Button className="h-12 sm:min-w-44" onClick={accept} loading={busy === 'accept'} disabled={busy !== null}>
+                Accept invitation
+              </Button>
+            </div>
+          </>
+        )}
+      </AuthLayout>
     );
   }
 
   if (error) {
     return (
-      <div className="min-h-screen bg-[#faf9fa] flex items-center justify-center p-4 font-sans">
-        <div className="bg-white p-8 lg:p-10 rounded-2xl shadow-xl max-w-md w-full border border-gray-100 text-center">
-          <div className="w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-6">
-            <MailWarning size={32} />
-          </div>
-          <h2 className="text-2xl font-semibold text-gray-900 mb-2">Invitation not valid</h2>
-          <p className="text-gray-500 font-medium text-sm mb-8">{error}</p>
-          <a href="/login" className="inline-flex items-center gap-2 text-sm font-bold text-brand hover:text-brand-hover">
-            Go to sign in <ArrowRight size={16} />
-          </a>
-        </div>
-      </div>
+      <AuthLayout center>
+        <AuthIcon tone="danger">
+          <MailWarning size={26} />
+        </AuthIcon>
+        <h1 className="au-title">Invitation not valid</h1>
+        <p className="au-subtitle mb-6">{error}</p>
+        <a href="/login" className="au-link">
+          Go to sign in <ArrowRight size={16} aria-hidden="true" />
+        </a>
+      </AuthLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#faf9fa] flex items-center justify-center p-4">
-      <Loader2 className="animate-spin text-brand" size={32} />
-    </div>
+    <AuthLayout center>
+      <div role="status" className="flex flex-col items-center gap-3 py-6">
+        <Loader2 className="animate-spin text-brand" size={32} aria-hidden="true" />
+        <p className="au-subtitle mt-0">Checking your invitation…</p>
+      </div>
+    </AuthLayout>
   );
 };

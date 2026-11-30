@@ -1,5 +1,5 @@
 import { RESERVED_LOGINS } from '../../lib/systemAccounts';
-import bcrypt from 'bcryptjs';
+import { bcrypt } from '../../lib/passwordHash';
 import { Prisma, Role, UserStatus } from '@prisma/client';
 import { logAuditEvent } from '../../lib/auditLog';
 import { HttpError } from '../../lib/httpError';

@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import { bcrypt } from '../../lib/passwordHash';
 import crypto from 'crypto';
 import { Prisma, Role, UserStatus } from '@prisma/client';
 import { prisma } from '../../lib/prisma';

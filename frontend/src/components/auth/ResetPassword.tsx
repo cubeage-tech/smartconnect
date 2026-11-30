@@ -1,7 +1,7 @@
 import axios from 'axios';
-import { ArrowRight, CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
-import { BrandLogo } from '../ui/Brand';
+import { AuthIcon, AuthLayout } from './AuthLayout';
 
 const PASSWORD_MIN = 6;
 
@@ -46,8 +46,10 @@ export const ResetPassword = () => {
     try {
       const res = await axios.post('/api/auth/reset-password', { id, token, newPassword });
       setMessage({ text: res.data.message, type: 'success' });
+      // Every session of the account has just ended, this one included: on to
+      // sign-in ("/" is the public website for someone who is signed out).
       setTimeout(() => {
-        window.location.href = '/';
+        window.location.href = '/login';
       }, 3000);
     } catch (err: unknown) {
       setMessage({ text: (err as { response?: { data?: { error?: string } } })?.response?.data?.error || 'Failed to reset password', type: 'error' });
@@ -56,62 +58,55 @@ export const ResetPassword = () => {
     }
   };
 
-  const fieldClass =
-    'block h-10 pointer-coarse:h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-fg outline-none transition-colors placeholder:text-fg-subtle focus:border-brand disabled:cursor-not-allowed disabled:bg-surface-tertiary';
-
   if (message?.type === 'success') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface-secondary p-4">
-        <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-8 text-center shadow-sm animate-fade-in" role="status">
-          <span className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-success-soft text-success">
-            <CheckCircle2 size={24} aria-hidden="true" />
-          </span>
-          <h2 className="text-lg font-semibold text-fg">Password updated</h2>
-          <p className="mt-1.5 text-sm text-fg-muted">{message.text}</p>
-          <p className="mt-6 text-xs text-fg-subtle">Taking you to sign in…</p>
+      <AuthLayout center>
+        <div role="status">
+          <AuthIcon tone="success">
+            <CheckCircle2 size={26} />
+          </AuthIcon>
+          <h1 className="au-title">Password updated</h1>
+          <p className="au-subtitle">{message.text}</p>
+          <p className="au-hint mt-6">Taking you to sign in…</p>
         </div>
-      </div>
+      </AuthLayout>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface-secondary p-4 font-sans">
-      <div className="w-full max-w-[400px] rounded-2xl border border-line bg-surface p-8 shadow-sm animate-fade-in">
-        <BrandLogo className="mb-6" />
-        <h2 className="text-[22px] font-semibold tracking-[-0.015em] text-fg">Create a new password</h2>
-        <p className="mt-1.5 text-sm text-fg-muted">Choose a password you have not used here before. You will be signed out on your other devices.</p>
+    <AuthLayout>
+      <AuthIcon>
+        <KeyRound size={24} />
+      </AuthIcon>
+      <h1 className="au-title">Create a new password</h1>
+      <p className="au-subtitle">Choose a password you have not used here before. You will be signed out on your other devices.</p>
 
-        {message && (
-          <div role="alert" className="mt-5 flex items-start gap-2 rounded-lg border border-danger/25 bg-danger-soft px-3 py-2.5 text-sm text-danger">
-            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-danger" aria-hidden="true" />
-            {message.text}
-          </div>
-        )}
+      {message && (
+        <div role="alert" className="au-alert au-alert--error mt-5 mb-0">
+          <AlertCircle size={18} aria-hidden="true" />
+          <span>{message.text}</span>
+        </div>
+      )}
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div>
-            <label htmlFor="reset-new" className="mb-1.5 block text-xs font-medium text-fg-muted">New password</label>
-            <div className="relative">
-              <input id="reset-new" required type={show ? 'text' : 'password'} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={!token || !id} className={`${fieldClass} pr-10 pointer-coarse:pr-12`} placeholder="••••••••" />
-              <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center rounded-md p-1.5 pointer-coarse:right-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-fg-subtle hover:text-fg">
-                {show ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
-              </button>
-            </div>
-            <p className="mt-1.5 text-xs text-fg-subtle">At least {PASSWORD_MIN} characters.</p>
+      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <div>
+          <label htmlFor="reset-new" className="au-label">New password</label>
+          <div className="relative">
+            <input id="reset-new" required type={show ? 'text' : 'password'} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={!token || !id} className="au-input au-input--with-toggle" placeholder="••••••••" />
+            <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} className="au-reveal">
+              {show ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+            </button>
           </div>
-          <div>
-            <label htmlFor="reset-confirm" className="mb-1.5 block text-xs font-medium text-fg-muted">Confirm password</label>
-            <input id="reset-confirm" required type={show ? 'text' : 'password'} autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={!token || !id} className={fieldClass} placeholder="••••••••" />
-          </div>
-          <button
-            disabled={loading || !token || !id}
-            type="submit"
-            className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-brand text-sm font-semibold text-on-brand transition-colors hover:bg-brand-hover disabled:opacity-70"
-          >
-            {loading ? <Loader2 size={16} className="animate-spin" aria-label="Working" /> : <>Reset password <ArrowRight size={15} aria-hidden="true" /></>}
-          </button>
-        </form>
-      </div>
-    </div>
+          <p className="au-hint">At least {PASSWORD_MIN} characters.</p>
+        </div>
+        <div>
+          <label htmlFor="reset-confirm" className="au-label">Confirm password</label>
+          <input id="reset-confirm" required type={show ? 'text' : 'password'} autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={!token || !id} className="au-input" placeholder="••••••••" />
+        </div>
+        <button disabled={loading || !token || !id} type="submit" className="au-submit">
+          {loading ? <Loader2 size={18} className="animate-spin" aria-label="Working" /> : <>Reset password <ArrowRight size={18} aria-hidden="true" /></>}
+        </button>
+      </form>
+    </AuthLayout>
   );
 };

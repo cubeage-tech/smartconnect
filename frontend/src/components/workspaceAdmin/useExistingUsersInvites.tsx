@@ -2,7 +2,7 @@ import { Check, Search, Send, Users } from 'lucide-react';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { errorMessage, workspacesApi } from '../../lib/api';
 import type { BulkInvitationResult, MemberCandidate } from '../../lib/api/workspaces';
-import { Badge, Button, EmptyState, Spinner, TextInput } from '../ui';
+import { Badge, Button, EmptyState, ErrorState, Spinner, TextInput } from '../ui';
 import { Avatar } from '../ui/Avatar';
 import type { ConfirmOptions } from '../ui/ConfirmDialog';
 
@@ -69,6 +69,8 @@ export const useExistingUsersInvites = ({
   const [sending, setSending] = useState(false);
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
   const [summary, setSummary] = useState<string | null>(null);
+  // Bumped by "Try again" to reload the first page after a failure.
+  const [attempt, setAttempt] = useState(0);
   const ticket = useRef(0);
 
   useEffect(() => {
@@ -91,13 +93,19 @@ export const useExistingUsersInvites = ({
             setNextCursor(res?.nextCursor ?? null);
             setError(null);
           })
-          .catch((err) => mine === ticket.current && setError(errorMessage(err, 'Could not load people.')))
+          .catch((err) => {
+            if (mine !== ticket.current) return;
+            // Never leave the previous query's results under a search that failed.
+            setPeople([]);
+            setNextCursor(null);
+            setError(errorMessage(err, 'Could not load people.'));
+          })
           .finally(() => mine === ticket.current && setLoading(false));
       },
       q ? 250 : 0
     );
     return () => clearTimeout(timer);
-  }, [query, workspaceId, started]);
+  }, [query, workspaceId, started, attempt]);
 
   const loadMore = async () => {
     if (!nextCursor) return;
@@ -193,11 +201,15 @@ export const useExistingUsersInvites = ({
           {summary}
         </p>
       )}
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {/* A failed first load is an error with a retry — never "No one found", which would
+          wrongly say nobody is registered. A failed "Load more" keeps the list and says so. */}
+      {error && people.length > 0 && <p role="alert" className="text-sm text-danger">{error}</p>}
       {loading && people.length === 0 ? (
         <div className="flex justify-center py-6">
           <Spinner label={browsing ? 'Loading people' : 'Searching'} />
         </div>
+      ) : error && people.length === 0 ? (
+        <ErrorState title="Couldn't load people" message={error} onRetry={() => setAttempt((n) => n + 1)} />
       ) : people.length === 0 ? (
         <EmptyState
           icon={<Users size={24} aria-hidden="true" />}

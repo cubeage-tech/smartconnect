@@ -6,7 +6,7 @@ import { LoginPage } from '../pages/auth/LoginPage';
 import { WorkspaceIndex } from '../pages/workspace/WorkspaceIndex';
 import { WorkspaceLayout } from '../pages/workspace/WorkspaceLayout';
 import { WorkspaceRedirect } from '../pages/workspace/WorkspaceRedirect';
-import { WorkspacesProvider } from '../pages/workspace/WorkspacesProvider';
+import { HomeGate } from './HomeGate';
 import { ProtectedRoute } from './ProtectedRoute';
 
 // T.32 (audit M25): every page beyond sign-in and the workspace shell is its
@@ -87,15 +87,11 @@ export const router = createBrowserRouter([
   // it has to keep working as a bare entry point, not just a redirect source.
   // Every authenticated workspace route shares ONE workspace list
   // (WorkspacesProvider, F1). The guard is the same ProtectedRoute as before,
-  // applied once to this pathless parent instead of to each child.
+  // applied once to this pathless parent instead of to each child — by
+  // HomeGate, which also shows the public landing page at "/" to visitors
+  // who are not signed in (and only there).
   {
-    element: (
-      <ProtectedRoute>
-        <WorkspacesProvider>
-          <Outlet />
-        </WorkspacesProvider>
-      </ProtectedRoute>
-    ),
+    element: <HomeGate />,
     children: [
       { path: '/', element: <WorkspaceRedirect /> },
       {
