@@ -335,7 +335,7 @@ html.lp-page.lp-scroll-lock body {
   max-width: none;
 }
 .lp-nav__brand .lp-logo {
-  height: 32px;
+  height: 36px;
 }
 .lp-nav__links {
   display: none;
@@ -392,9 +392,15 @@ html.lp-page.lp-scroll-lock body {
   }
 }
 @media (min-width: 900px) {
+  .lp-root {
+    --lp-nav-h: 72px;
+  }
+  .lp-nav__brand .lp-logo {
+    height: 44px;
+  }
   .lp-nav__links {
     display: block;
-    margin-left: 24px;
+    margin-left: 32px;
   }
   .lp-nav__login {
     display: inline-flex;
@@ -469,11 +475,11 @@ html.lp-page.lp-scroll-lock body {
 /* ------------------------------------------------------------------ hero */
 
 .lp-hero {
-  padding: 56px 0 0;
-  /* The lavender layer reaches a little past the product; keep it inside the window. */
-  overflow-x: clip;
+  padding: 48px 0 40px;
+  /* The lavender layer reaches a little past the product; keep it inside the hero. */
+  overflow: clip;
 }
-.lp-hero__inner {
+.lp-hero__head {
   display: grid;
   gap: 24px;
 }
@@ -497,14 +503,10 @@ html.lp-page.lp-scroll-lock body {
   margin-top: 24px;
 }
 @media (min-width: 1024px) {
-  .lp-hero {
-    padding-top: 96px;
-  }
   /* Headline left, the promise and the actions beside it on its baseline. */
-  .lp-hero__inner {
+  .lp-hero__head {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     column-gap: 48px;
-    row-gap: 0;
     align-items: end;
   }
   .lp-hero__aside {
@@ -513,16 +515,49 @@ html.lp-page.lp-scroll-lock body {
 }
 
 /* The moment: the product on its lavender background, two separate layers. */
+.lp-hero__stage {
+  margin-top: 40px;
+}
 .lp-hero__visual {
   position: relative;
   isolation: isolate;
   width: 100%;
-  margin-top: 40px;
+  margin-inline: auto;
 }
-@media (min-width: 1024px) {
+/*
+ * Desktop windows: the first screen is the whole hero. Nav plus hero fill the
+ * window exactly; the stage takes what the headline leaves, and the product is
+ * as wide as fits in it whole (never cut off at the bottom). Very tall windows
+ * stop growing it, so no empty band appears.
+ */
+@media (min-width: 1024px) and (min-height: 600px) {
+  .lp-hero {
+    /* The window minus the nav and its 1px hairline. */
+    height: calc(100svh - var(--lp-nav-h) - 1px);
+    min-height: 600px;
+    max-height: 1040px;
+    padding: clamp(32px, 7vh, 96px) 0 clamp(24px, 4vh, 48px);
+  }
+  .lp-hero__inner {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .lp-hero__stage {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    margin-top: clamp(24px, 5vh, 56px);
+    container-type: size;
+  }
   .lp-hero__visual {
-    grid-column: 1 / -1;
-    margin-top: 56px;
+    width: min(100cqw, 100cqh * 1672 / 941);
+  }
+  /* Short laptop screens: the headline scales with the window's height too, leaving room for the product. */
+  .lp-hero__title {
+    font-size: min(4rem, 1.6rem + 3.2vw, 7.4vh);
   }
 }
 .lp-hero__backdrop {
@@ -789,7 +824,7 @@ html.lp-page.lp-scroll-lock body {
   gap: 8px 16px;
 }
 .lp-footer__brand .lp-logo {
-  height: 32px;
+  height: 40px;
 }
 .lp-footer__tagline {
   color: var(--lp-muted);

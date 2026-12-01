@@ -2,7 +2,9 @@ import { Server } from 'socket.io';
 import { isAdminUser } from '../middleware/admin.middleware';
 import { prisma } from '../lib/prisma';
 import { logAuditEvent } from '../lib/auditLog';
+import { isUuid } from '../lib/messageInput';
 import { kickUserSockets } from './registry';
+import { PRESENCE_ADMIN_ROOM } from './presence.handlers';
 import { AuthenticatedSocket } from './types';
 
 // These previously had no server-side admin check at all — any authenticated
@@ -17,8 +19,12 @@ import { AuthenticatedSocket } from './types';
 export const registerAdminHandlers = (io: Server, socket: AuthenticatedSocket) => {
   const user = socket.user;
 
-  socket.on('admin:channel:deleted', async (channelId: string) => {
+  socket.on('admin:channel:deleted', async (channelId: unknown) => {
     try {
+      if (!isUuid(channelId)) {
+        socket.emit('error', 'Channel not found');
+        return;
+      }
       if (!(await isAdminUser(user.id))) {
         socket.emit('error', 'Admin access required');
         return;
@@ -41,7 +47,8 @@ export const registerAdminHandlers = (io: Server, socket: AuthenticatedSocket) =
 
       await prisma.channel.delete({ where: { id: channelId } });
       await logAuditEvent(user.id, 'DELETE_CHANNEL', 'CHANNEL', channelId, `Deleted channel "#${channel.name ?? channelId}"`);
-      io.emit('admin:channel:list:updated', { action: 'deleted', channelId });
+      // Admin panels only — this used to go to every connected socket of every workspace.
+      io.to(PRESENCE_ADMIN_ROOM).emit('admin:channel:list:updated', { action: 'deleted', channelId });
     } catch (err) {
       console.error('Failed to delete channel:', err);
       socket.emit('error', 'Failed to delete channel');
@@ -54,8 +61,12 @@ export const registerAdminHandlers = (io: Server, socket: AuthenticatedSocket) =
   // REST status-update route also calls kickUserSockets automatically — see
   // admin.service.ts — this event exists for the admin panel to trigger the
   // same thing on demand, e.g. a "Kick now" button.)
-  socket.on('admin:user:kick', async (targetUserId: string) => {
+  socket.on('admin:user:kick', async (targetUserId: unknown) => {
     try {
+      if (!isUuid(targetUserId)) {
+        socket.emit('error', 'User not found');
+        return;
+      }
       if (!(await isAdminUser(user.id))) {
         socket.emit('error', 'Admin access required');
         return;

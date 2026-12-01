@@ -283,7 +283,7 @@ export const acceptInvitation = async (token: string, userId: string) => {
 
   const invitation = await prisma.invitation.findUnique({ where: { token } });
   if (!invitation) throw new HttpError(404, 'Invitation not found or expired');
-  return acceptLoadedInvitation(invitation, userId);
+  return acceptLoadedInvitation(invitation, userId, 'link');
 };
 
 type InvitationRow = { id: string; email: string; status: string; createdAt: Date; inviterId: string; workspaceId: string };
@@ -318,7 +318,7 @@ const announceInvitationResponse = async (invitation: InvitationRow, userId: str
 };
 
 /** The acceptance rules above, for an invitation already loaded by token or by id. */
-const acceptLoadedInvitation = async (invitation: InvitationRow, userId: string) => {
+const acceptLoadedInvitation = async (invitation: InvitationRow, userId: string, how: 'link' | 'in-app') => {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, status: true } });
   if (!user) throw new HttpError(404, 'User not found');
 
@@ -361,25 +361,58 @@ const acceptLoadedInvitation = async (invitation: InvitationRow, userId: string)
   });
   // Lost the race to a concurrent accept: fine if it was this same person.
   if (!consumed && !(await alreadyJoined())) throw new HttpError(400, DENIALS.used[1](invitation.email));
-  if (consumed) await announceInvitationResponse(invitation, userId, 'accepted');
+  if (consumed) {
+    // How the invitee proved it was theirs (no address in the details): the link,
+    // or only the account's e-mail match in the app — unverified while the
+    // temporary sign-up exception lasts (docs/SECURITY_TEMPORARY_UNVERIFIED_SIGNUP.md).
+    await logAuditEvent(
+      userId,
+      'ACCEPT_INVITATION',
+      'WORKSPACE',
+      invitation.workspaceId,
+      how === 'link'
+        ? 'Accepted a workspace invitation through its invitation link.'
+        : 'Accepted a workspace invitation in the app (account e-mail match; the account existed when it was invited).'
+    );
+    await announceInvitationResponse(invitation, userId, 'accepted');
+  }
 
   return { workspaceId: invitation.workspaceId, generalChannelId: generalChannel.id };
 };
 
-/** The signed-in account's own address, for matching invitations to it. */
-const accountEmail = async (userId: string) => {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+/** The signed-in account's own address (and when it was claimed), for matching invitations to it. */
+const accountIdentity = async (userId: string) => {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, createdAt: true } });
   if (!user) throw new HttpError(404, 'User not found');
-  return user.email;
+  return user;
 };
+const accountEmail = async (userId: string) => (await accountIdentity(userId)).email;
+
+/**
+ * SECURITY EXCEPTION — temporary unverified sign-up (P1, acknowledged; see
+ * docs/SECURITY_TEMPORARY_UNVERIFIED_SIGNUP.md). Sign-up does not prove that
+ * the person owns the e-mail address, so an e-mail match alone must not hand
+ * over an invitation that was sent before the account existed: whoever
+ * registers an invited address AFTER the invitation went out could otherwise
+ * see and accept it in the app without ever receiving it. Such an invitation
+ * is answered only through its link (the token proves it was delivered to, or
+ * shared with, that person) — or by signing up through that link. An account
+ * that already existed when it was invited (the inviter was told the address
+ * already had an account) still sees and answers it in the app. Accounts
+ * never change their e-mail address, so the account's creation time is when
+ * its address was claimed.
+ */
+const answerableInApp = (invitation: { createdAt: Date }, account: { createdAt: Date }) => invitation.createdAt >= account.createdAt;
 
 /**
  * An invitation addressed to this account, by id — 404 for anyone else's, so
- * ids reveal nothing about other people's invitations.
+ * ids reveal nothing about other people's invitations — and one it may answer
+ * in the app (answerableInApp; otherwise also 404: nothing is confirmed).
  */
 const loadOwnInvitation = async (userId: string, invitationId: unknown) => {
   const invitation = isUuid(invitationId) ? await prisma.invitation.findUnique({ where: { id: invitationId } }) : null;
-  if (!invitation || normalizeEmail(invitation.email) !== normalizeEmail(await accountEmail(userId))) {
+  const account = await accountIdentity(userId);
+  if (!invitation || normalizeEmail(invitation.email) !== normalizeEmail(account.email) || !answerableInApp(invitation, account)) {
     throw new HttpError(404, 'Invitation not found');
   }
   return invitation;
@@ -392,13 +425,15 @@ const loadOwnInvitation = async (userId: string, invitationId: unknown) => {
  * newest) even if older duplicates exist.
  */
 export const listReceivedInvitations = async (userId: string) => {
-  const email = await accountEmail(userId);
+  const { email, createdAt: accountCreatedAt } = await accountIdentity(userId);
   // Stage 6C (IDN-3): exact address in any letter case — "_" and "%" are ordinary characters.
   const ids = await prisma.$queryRaw<{ id: string }[]>`
     SELECT id FROM "Invitation" WHERE lower(email) = lower(${email}::text) AND status = 'pending'`;
   if (ids.length === 0) return [];
   const rows = await prisma.invitation.findMany({
-    where: { id: { in: ids.map((row) => row.id) } },
+    // Only invitations sent while this account existed (answerableInApp — security exception).
+    // Compared by Prisma (typed timestamps), not in the raw SQL above.
+    where: { id: { in: ids.map((row) => row.id) }, createdAt: { gte: accountCreatedAt } },
     select: {
       id: true,
       status: true,
@@ -452,13 +487,14 @@ const NOTIFICATION_LIMIT = 50;
  * shows as 'unavailable'.
  */
 export const listInvitationNotifications = async (userId: string) => {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, status: true } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, status: true, createdAt: true } });
   if (!user) throw new HttpError(401, 'Not signed in.');
   const ids = await prisma.$queryRaw<{ id: string }[]>`
     SELECT id FROM "Invitation" WHERE lower(email) = lower(${user.email}::text) ORDER BY "createdAt" DESC LIMIT ${NOTIFICATION_LIMIT}`;
   if (ids.length === 0) return [];
   const rows = await prisma.invitation.findMany({
-    where: { id: { in: ids.map((row) => row.id) } },
+    // Only invitations sent while this account existed (answerableInApp — security exception).
+    where: { id: { in: ids.map((row) => row.id) }, createdAt: { gte: user.createdAt } },
     select: {
       id: true,
       status: true,
@@ -501,7 +537,7 @@ export const listInvitationNotifications = async (userId: string) => {
 
 /** POST /api/invitations/received/:invitationId/accept — same rules as accepting from the link. */
 export const acceptReceivedInvitation = async (userId: string, invitationId: unknown) =>
-  acceptLoadedInvitation(await loadOwnInvitation(userId, invitationId), userId);
+  acceptLoadedInvitation(await loadOwnInvitation(userId, invitationId), userId, 'in-app');
 
 const declineLoadedInvitation = async (invitation: InvitationRow, userId: string) => {
   if (invitationState(invitation) !== 'pending') throw new HttpError(400, 'Only pending invitations can be declined.');

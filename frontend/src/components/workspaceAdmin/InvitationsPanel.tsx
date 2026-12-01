@@ -77,7 +77,7 @@ export const InvitationsPanel = ({ workspaceId, emailInvitationsAvailable = true
       setLastInvite(result.inviteLink ? { email: value, link: result.inviteLink, existingAccount: !!result.existingAccount } : null);
       if (result.duplicate) toast.info(`An invitation for ${value} is already pending — its link is below.`);
       else if (result.emailSent) toast.success(`Invitation sent to ${value}.`);
-      else if (result.existingAccount) toast.success(`Invitation saved for ${value} — they already have an account and will see it in SmartConnect.`);
+      else if (result.existingAccount) toast.success(`Invitation saved for ${value} — they already have an account and will see it in SmartConnect. E-mail addresses are not verified at sign-up yet: make sure it's the right person.`);
       else if (result.emailUnavailable) toast.warning(`Invitation saved for ${value}. No e-mail was sent — e-mail delivery isn't configured on this server. Share the invitation link below.`);
       else toast.warning(`Invitation created for ${value}, but the e-mail couldn't be delivered. Share the invitation link below.`);
       await invitations.reload({ silent: true });

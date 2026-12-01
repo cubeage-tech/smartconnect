@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { HttpError } from './httpError';
 import { isUuid } from './messageInput';
+import { projectChannelAccessWhere } from './policy';
 import { prisma } from './prisma';
 import { htmlToPlainText } from './sanitize';
 
@@ -155,9 +156,12 @@ const requireWorkspaceMember = async (userId: string, workspaceId: unknown): Pro
   return workspaceId;
 };
 
+// Defence in depth: the same private-project admission every other read path
+// (getChannelAccess, searchEverything) applies, so a stale channel membership
+// can never surface a private project's messages here.
 const visibleTo = (userId: string, workspaceId: string): Prisma.NotificationWhereInput => ({
   userId,
-  message: { channel: { workspaceId, members: { some: { userId } } } },
+  message: { channel: { workspaceId, members: { some: { userId } }, ...projectChannelAccessWhere(userId) } },
 });
 
 export const listNotifications = async (userId: string, workspaceIdParam: unknown) => {
@@ -196,7 +200,7 @@ export const searchWorkspace = async (userId: string, workspaceIdParam: unknown,
 
   // Only conversations the caller belongs to, within their history window.
   const memberships = await prisma.channelMember.findMany({
-    where: { userId, channel: { workspaceId } },
+    where: { userId, channel: { workspaceId, ...projectChannelAccessWhere(userId) } },
     select: { channelId: true, historyFrom: true },
   });
   if (memberships.length === 0) return { results: [] };

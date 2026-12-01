@@ -1,4 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { clearAttachmentLinkCache } from '../components/chat/MessageAttachment';
+import { setPeople } from '../lib/people';
 import axios from 'axios';
 import { applyTabSessionUrl, clearStoredToken, isTabSessionActive, readStoredToken, writeStoredToken } from '../lib/devTabSession';
 import { isSharedSignInEvent, sharedSignInChange } from '../lib/sharedSignIn';
@@ -144,6 +146,10 @@ export const AuthProvider: React.FC<{
 
     delete axios.defaults.headers
       .common['Authorization'];
+
+    // Nothing of the previous account stays cached for whoever signs in next in this tab.
+    setPeople([]);
+    clearAttachmentLinkCache();
 
     setSessionError(null);
     setToken(null);

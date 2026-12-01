@@ -1,11 +1,22 @@
-import { AlertTriangle, Loader2, Mic, MicOff, Phone, PhoneIncoming, PhoneOff, ScreenShare, ScreenShareOff, Settings2, Users, Video, VideoOff, WifiOff, X } from 'lucide-react';
+import { AlertTriangle, Fullscreen, Loader2, Maximize2, Mic, MicOff, Minimize2, Phone, PhoneIncoming, PhoneOff, ScreenShare, ScreenShareOff, Settings2, Users, Video, VideoOff, Volume2, WifiOff, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Socket } from 'socket.io-client';
 import { useAuth } from '../../contexts/AuthContext';
 import { errorMessage } from '../../lib/api/http';
 import { endMeeting } from '../../lib/api/meetings';
 import { CallType, displayCallerName, formatCallDuration, isSignalFromCallPeer, MAX_PENDING_CANDIDATES } from '../../lib/callSignalling';
+import { bestColumns, cameraBox } from '../../lib/callLayout';
 import { currentIceServers, loadIceConfig } from '../../lib/iceConfig';
+import {
+  type AudioMixer,
+  canShareScreen,
+  createAudioMixer,
+  describeScreenShareError,
+  isScreenShareUnsupported,
+  requestDisplayMedia,
+  SCREEN_SHARE_UNAVAILABLE,
+  SCREEN_SOUND_UNAVAILABLE,
+} from '../../lib/screenShare';
 
 interface CallOverlayProps {
   channelId: string;
@@ -42,9 +53,17 @@ interface CallOverlayProps {
  *    rebuilds its connections instead of silently staying in a dead call.
  *  - Status is honest: "Waiting for others" when alone, "Reconnecting…" when
  *    the network drops — a call is never shown as connected when it is not.
- *  - Camera unavailable on a video call → joins with audio only (said so).
+ *  - Camera unavailable on a video call → joins with audio only (said so);
+ *    microphone unavailable too → joins to watch and listen (said so).
  *  - Camera/mic on-off is announced to the other participants, so a turned-
  *    off camera shows the person's initial instead of a black frame.
+ *  - Every connection has a two-way audio and (video calls) video slot even
+ *    when this person has nothing to send on it, so people without a camera
+ *    or microphone still receive everyone else's, and can share a screen.
+ *  - A camera or microphone that stops (unplugged, revoked) shows as off;
+ *    turning it back on asks for it again.
+ *  - A shared screen's sound, where the browser can capture it, is mixed
+ *    into the audio this person sends (lib/screenShare.ts).
  */
 
 // Below this average byte-frequency level (0-255), nobody's considered to be
@@ -70,7 +89,46 @@ interface RemotePeer {
 interface MediaState {
   audio: boolean;
   video: boolean;
+  /** Presenting a screen, window or tab instead of the camera. */
+  screen?: boolean;
+  /** The presented screen's sound is shared too. */
+  screenAudio?: boolean;
 }
+
+type MediaKind = 'audio' | 'video';
+
+/** The track if it is still capturing (not ended: unplugged, permission revoked, taken by the system). */
+const liveTrack = (track: MediaStreamTrack | null | undefined): MediaStreamTrack | null => (track && track.readyState !== 'ended' ? track : null);
+
+/**
+ * The sender a connection uses for `kind`: its two-way transceiver for that
+ * kind, which exists even while nothing is being sent (see
+ * createPeerConnection), or else the sender already carrying such a track.
+ */
+const senderFor = (pc: RTCPeerConnection, kind: MediaKind): RTCRtpSender | undefined =>
+  pc.getTransceivers?.().find((t) => t.receiver.track?.kind === kind && (t.direction === 'sendrecv' || t.direction === 'sendonly'))?.sender ??
+  pc.getSenders().find((sender) => sender.track?.kind === kind);
+
+/** The content-box size of an element, kept up to date (null until measured, or where ResizeObserver is missing). */
+const useElementSize = (element: HTMLElement | null) => {
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    if (!element || typeof ResizeObserver === 'undefined') {
+      setSize(null);
+      return;
+    }
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setSize((prev) => (prev && Math.abs(prev.width - width) < 1 && Math.abs(prev.height - height) < 1 ? prev : { width, height }));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return size;
+};
+
+/** Space between tiles (Tailwind gap-3). */
+const TILE_GAP = 12;
 
 interface ParticipantInfo {
   socketId: string;
@@ -136,6 +194,8 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
   const localPreviewRef = useRef<MediaStream | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
+  // While presenting with sound: the screen's sound mixed with the microphone (lib/screenShare.ts).
+  const screenMixerRef = useRef<AudioMixer | null>(null);
   const peerConnectionsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const pendingCandidatesRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
   const participantsRef = useRef<Map<string, ParticipantInfo>>(new Map());
@@ -159,6 +219,18 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
   // since they're mutated outside React's render cycle as peers come/go.
   const audioContextRef = useRef<AudioContext | null>(null);
   const analysersRef = useRef<Map<string, AnalyserNode>>(new Map());
+  // Their sources, disconnected when a participant leaves or a microphone is replaced (else they keep processing audio).
+  const audioSourcesRef = useRef<Map<string, MediaStreamAudioSourceNode>>(new Map());
+  const releaseAudioSource = (id: string) => {
+    try {
+      audioSourcesRef.current.get(id)?.disconnect();
+    } catch {
+      // already disconnected
+    }
+    audioSourcesRef.current.delete(id);
+  };
+  // One "Share your screen" at a time (a double click must not open two pickers).
+  const shareStartingRef = useRef(false);
 
   const [mediaReady, setMediaReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -173,8 +245,23 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
   const [micOn, setMicOn] = useState(initialMedia?.audio ?? true);
   const [cameraOn, setCameraOn] = useState(callType === 'video' && (initialMedia?.video ?? true));
   const [hasCamera, setHasCamera] = useState(callType === 'video');
+  const [hasMic, setHasMic] = useState(true);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [screenSoundOn, setScreenSoundOn] = useState(false);
+  // Phones and tablets can't share a screen from a browser (lib/screenShare.ts).
+  const [shareSupported, setShareSupported] = useState(canShareScreen);
+  // Read by handlers that outlive a render (a track ending, the browser's own "Stop sharing").
+  const cameraOnRef = useRef(cameraOn);
+  useEffect(() => {
+    cameraOnRef.current = cameraOn;
+  }, [cameraOn]);
   const [activeSpeakerId, setActiveSpeakerId] = useState<string | null>(null);
+  // Spotlight: one tile large on the main stage, the others in a strip. A
+  // tile someone maximized wins; otherwise a remote participant presenting
+  // their screen takes the stage on its own, unless this person went back to
+  // the grid during that presentation.
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
+  const [dismissedPresenter, setDismissedPresenter] = useState<string | null>(null);
   const [showPeople, setShowPeople] = useState(false);
   const [showDevices, setShowDevices] = useState(false);
   // P2 Phase H: the call clock starts when the first other person connects.
@@ -213,6 +300,8 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
       analyser.fftSize = 512;
       analyser.smoothingTimeConstant = 0.75;
       source.connect(analyser);
+      releaseAudioSource(id); // registered again (another track of theirs arrived, or a new microphone)
+      audioSourcesRef.current.set(id, source);
       analysersRef.current.set(id, analyser);
     } catch (err) {
       console.warn('Audio level detection unavailable for', id, err);
@@ -220,6 +309,7 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
   };
 
   const unregisterAudioAnalysis = (id: string) => {
+    releaseAudioSource(id);
     analysersRef.current.delete(id);
   };
 
@@ -266,7 +356,7 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
 
   const announceMedia = (next: MediaState) => {
     mediaStateRef.current = next;
-    socket.emit('webrtc:media-state', { channelId, audio: next.audio, video: next.video });
+    socket.emit('webrtc:media-state', { channelId, audio: next.audio, video: next.video, screen: next.screen === true, screenAudio: next.screen === true && next.screenAudio === true });
   };
 
   useEffect(() => {
@@ -277,6 +367,9 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
     const initiators = new Set<string>();
     const restartTimers = new Map<string, ReturnType<typeof setTimeout>>();
     const restartAttempts = new Map<string, number>();
+    // Each participant's audio and video, played together in their tile.
+    const remoteStreams = new Map<string, MediaStream>();
+    const callKinds: MediaKind[] = callType === 'video' ? ['audio', 'video'] : ['audio'];
 
     const setPeerState = (socketId: string, state: PeerState) =>
       setPeerStates((prev) => (prev[socketId] === state ? prev : { ...prev, [socketId]: state }));
@@ -295,6 +388,7 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
       peerConnectionsRef.current.delete(socketId);
       pendingCandidatesRef.current.delete(socketId);
       participantsRef.current.delete(socketId);
+      remoteStreams.delete(socketId);
       unregisterAudioAnalysis(socketId);
       setRemotePeers((prev) => prev.filter((p) => p.socketId !== socketId));
       setPeerStates((prev) => {
@@ -341,14 +435,23 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
       if (initiator) initiators.add(targetSocketId);
       setPeerState(targetSocketId, 'connecting');
 
-      // If we're already screen-sharing when this connection is created
-      // (e.g. a third participant joins mid-share), send the screen track
-      // instead of the camera track from the start.
-      const activeScreenTrack = screenStreamRef.current?.getVideoTracks()[0];
-      localStreamRef.current?.getTracks().forEach((track) => {
-        const trackToSend = track.kind === 'video' && activeScreenTrack ? activeScreenTrack : track;
-        pc.addTrack(trackToSend, localStreamRef.current!);
-      });
+      // What this person sends (outgoingTrack): the microphone — mixed with
+      // a shared screen's sound while presenting with sound — and the camera,
+      // or the shared screen while presenting (also for someone joining
+      // mid-share). Each kind of the call gets a two-way slot even when there
+      // is nothing to send on it — no camera, a blocked microphone — because
+      // the other side's audio and video can only arrive on a slot that was
+      // offered: an offer without video meant no video either way. The side
+      // that offers adds the empty slot here; the answering side turns the
+      // receive-only slot the offer created into a two-way one (handleOffer).
+      // A camera or screen started later is sent on it with replaceTrack,
+      // without renegotiating.
+      const local = localStreamRef.current;
+      for (const kind of callKinds) {
+        const track = outgoingTrack(kind);
+        if (track && local) pc.addTrack(track, local);
+        else if (initiator) pc.addTransceiver(kind, { direction: 'sendrecv', streams: local ? [local] : [] });
+      }
 
       pc.onicecandidate = (e) => {
         if (e.candidate) {
@@ -362,8 +465,19 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
 
       pc.ontrack = (e) => {
         const info = participantsRef.current.get(targetSocketId);
-        const stream = e.streams[0];
-        if (!stream) return;
+        // Tracks normally arrive with the sender's stream (audio and video
+        // together). A browser that can't label a two-way slot with its
+        // stream (no RTCRtpSender.setStreams) sends that track without one:
+        // keep everything from this person in one stream regardless.
+        const known = remoteStreams.get(targetSocketId);
+        const stream = e.streams[0] ?? known ?? new MediaStream();
+        if (known && known !== stream) {
+          known.getTracks().forEach((track) => {
+            if (!stream.getTracks().includes(track)) stream.addTrack(track);
+          });
+        }
+        if (e.track && !stream.getTracks().includes(e.track)) stream.addTrack(e.track);
+        remoteStreams.set(targetSocketId, stream);
         registerAudioAnalysis(targetSocketId, stream);
         setRemotePeers((prev) => {
           const withoutThis = prev.filter((p) => p.socketId !== targetSocketId);
@@ -461,6 +575,32 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
       // both sides racing to create competing offers ("glare").
     };
 
+    // The answering side's half of createPeerConnection's two-way slots: a
+    // kind the offer carries that this person has nothing to send on yet
+    // arrives receive-only. Make it two-way, labelled with their stream (so
+    // it plays together with their audio), so a camera or screen can be sent
+    // on it later.
+    const acceptTwoWay = async (pc: RTCPeerConnection) => {
+      const local = localStreamRef.current;
+      for (const transceiver of pc.getTransceivers?.() ?? []) {
+        const kind = transceiver.receiver.track?.kind as MediaKind | undefined;
+        if (transceiver.direction !== 'recvonly' || !kind || !callKinds.includes(kind)) continue;
+        transceiver.direction = 'sendrecv';
+        if (local) transceiver.sender.setStreams?.(local);
+        // Anything started while the offer was being applied — a screen
+        // shared, a camera turned on — could not be sent on this slot yet
+        // (replaceOutgoingTrack found no sender for it): send what is current now.
+        const current = outgoingTrack(kind);
+        if (current && !transceiver.sender.track) {
+          try {
+            await transceiver.sender.replaceTrack(current);
+          } catch (err) {
+            console.warn(`Could not send the current ${kind} to a new participant:`, err);
+          }
+        }
+      }
+    };
+
     // FA-RT-01: only participants of THIS call (announced by the server via
     // existing-participants / peer-joined) may open a peer connection. An
     // offer from anyone else is ignored — never answered, and no local
@@ -471,6 +611,7 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
       const pc = createPeerConnection(data.from);
       try {
         await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
+        await acceptTwoWay(pc);
         await applyPendingCandidates(data.from, pc);
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
@@ -512,9 +653,12 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
 
     const handlePeerLeft = (data: { socketId: string }) => removePeer(data.socketId);
 
-    const handleMediaState = (data: { channelId?: string; socketId?: string; audio?: boolean; video?: boolean }) => {
+    const handleMediaState = (data: { channelId?: string; socketId?: string; audio?: boolean; video?: boolean; screen?: boolean; screenAudio?: boolean }) => {
       if (data?.channelId !== channelId || typeof data.socketId !== 'string' || !participantsRef.current.has(data.socketId)) return;
-      setRemoteMedia((prev) => ({ ...prev, [data.socketId!]: { audio: data.audio !== false, video: data.video === true } }));
+      setRemoteMedia((prev) => ({
+        ...prev,
+        [data.socketId!]: { audio: data.audio !== false, video: data.video === true, screen: data.screen === true, screenAudio: data.screen === true && data.screenAudio === true },
+      }));
     };
 
     const handleWebrtcError = (data: { message: string }) => {
@@ -539,22 +683,42 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
     };
 
     const getLocalMedia = async (): Promise<MediaStream> => {
+      // T.33: the devices picked in the lobby (a missing device falls back below).
+      const audio: MediaTrackConstraints | boolean = initialMedia?.audioDeviceId ? { deviceId: { ideal: initialMedia.audioDeviceId } } : true;
+      const video: MediaTrackConstraints | boolean = callType === 'video' ? (initialMedia?.videoDeviceId ? { deviceId: { ideal: initialMedia.videoDeviceId } } : true) : false;
       try {
-        // T.33: the devices picked in the lobby (a missing device falls back below).
-        const audio: MediaTrackConstraints | boolean = initialMedia?.audioDeviceId ? { deviceId: { ideal: initialMedia.audioDeviceId } } : true;
-        const video: MediaTrackConstraints | boolean = callType === 'video' ? (initialMedia?.videoDeviceId ? { deviceId: { ideal: initialMedia.videoDeviceId } } : true) : false;
+        if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('Camera and microphone are unavailable', 'NotSupportedError');
         return await navigator.mediaDevices.getUserMedia({ video, audio });
       } catch (err) {
-        // A video call with no usable camera still works as an audio call.
-        if (callType !== 'video') throw err;
-        const audioOnly = await navigator.mediaDevices.getUserMedia({ video: false, audio: true }).catch(() => {
-          throw err;
-        });
+        // Join with whatever still works.
+        if (callType === 'video' && navigator.mediaDevices?.getUserMedia) {
+          // No usable camera: the microphone alone.
+          const audioOnly = await navigator.mediaDevices.getUserMedia({ video: false, audio: true }).catch(() => null);
+          if (audioOnly) {
+            setHasCamera(false);
+            setCameraOn(false);
+            mediaStateRef.current = { ...mediaStateRef.current, video: false };
+            setNotice('Your camera is unavailable, so you joined with audio only.');
+            return audioOnly;
+          }
+          // A blocked or missing microphone: the camera alone.
+          const videoOnly = await navigator.mediaDevices.getUserMedia({ video, audio: false }).catch(() => null);
+          if (videoOnly) {
+            setHasMic(false);
+            setMicOn(false);
+            mediaStateRef.current = { ...mediaStateRef.current, audio: false };
+            setNotice('Your microphone is unavailable, so others can’t hear you. Unmute to try it again.');
+            return videoOnly;
+          }
+        }
+        // Nothing usable: join to watch and listen — everyone else's audio and video still arrive.
+        setHasMic(false);
+        setMicOn(false);
         setHasCamera(false);
         setCameraOn(false);
-        mediaStateRef.current = { ...mediaStateRef.current, video: false };
-        setNotice('Your camera is unavailable, so you joined with audio only.');
-        return audioOnly;
+        mediaStateRef.current = { ...mediaStateRef.current, audio: false, video: false };
+        setNotice(`${describeMediaError(err)} You joined to ${callType === 'video' ? 'watch and listen' : 'listen'} only — others can’t hear you.`);
+        return new MediaStream();
       }
     };
 
@@ -584,6 +748,7 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
         stream.getAudioTracks().forEach((track) => { track.enabled = mediaStateRef.current.audio; });
         stream.getVideoTracks().forEach((track) => { track.enabled = mediaStateRef.current.video; });
         localStreamRef.current = stream;
+        stream.getTracks().forEach(watchLocalTrack);
         showLocalPreview(stream);
         registerAudioAnalysis(LOCAL_SPEAKER_ID, stream);
         setMediaReady(true);
@@ -631,10 +796,13 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
       pendingCandidatesRef.current.clear();
       participantsRef.current.clear();
 
+      for (const id of Array.from(audioSourcesRef.current.keys())) releaseAudioSource(id);
       analysersRef.current.clear();
       audioContextRef.current?.close().catch(() => {});
       audioContextRef.current = null;
 
+      screenMixerRef.current?.close();
+      screenMixerRef.current = null;
       screenStreamRef.current?.getTracks().forEach((track) => track.stop());
       screenStreamRef.current = null;
 
@@ -645,101 +813,238 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the call is keyed on these only
   }, [channelId, callType, socket, signedIn]);
 
-  const toggleMic = () => {
+  // When a presentation ends, so does its spotlight: a maximized shared screen
+  // goes back to the grid with it. Once nobody presents, the next presentation
+  // (even the same person's) takes the stage again.
+  const presentingRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const presenting = new Set(remotePeers.filter((peer) => remoteMedia[peer.socketId]?.screen).map((peer) => peer.socketId));
+    const ended = [...presentingRef.current].filter((id) => !presenting.has(id));
+    if (ended.length > 0) setPinnedId((pinned) => (pinned && ended.includes(pinned) ? null : pinned));
+    if (presenting.size === 0) setDismissedPresenter(null);
+    presentingRef.current = presenting;
+  }, [remotePeers, remoteMedia]);
+
+  /** What this person sends of `kind` right now (see createPeerConnection). */
+  const outgoingTrack = (kind: MediaKind): MediaStreamTrack | null =>
+    kind === 'audio'
+      ? (screenMixerRef.current?.track ?? liveTrack(localStreamRef.current?.getAudioTracks()[0]))
+      : (screenStreamRef.current?.getVideoTracks()[0] ?? liveTrack(localStreamRef.current?.getVideoTracks()[0]));
+
+  // Swaps what every connection sends of `kind` (null = nothing). The slot
+  // exists on every connection (createPeerConnection), so this never needs
+  // renegotiation: the others keep the same incoming track, with new frames.
+  const replaceOutgoingTrack = async (kind: MediaKind, track: MediaStreamTrack | null) => {
+    await Promise.all(
+      Array.from(peerConnectionsRef.current.values()).map(async (pc) => {
+        const sender = senderFor(pc, kind);
+        if (!sender) return;
+        try {
+          await sender.replaceTrack(track);
+        } catch (err) {
+          console.warn(`Could not switch the outgoing ${kind}:`, err);
+        }
+      })
+    );
+  };
+
+  // A camera or microphone that stops on its own — unplugged, permission
+  // revoked, taken over by another app — is shown as off, and turning it back
+  // on asks for it again (acquireLocalTrack). Reads only refs: it can run
+  // long after the render that attached it.
+  const handleLocalTrackEnded = (track: MediaStreamTrack) => {
+    const stream = localStreamRef.current;
+    if (!stream || !stream.getTracks().includes(track)) return; // already replaced, or the call ended
+    if (track.kind === 'video') {
+      setCameraOn(false);
+      if (!screenStreamRef.current) void replaceOutgoingTrack('video', null);
+      announceMedia({ ...mediaStateRef.current, video: !!screenStreamRef.current });
+      setNotice('Your camera stopped working. Turn it back on to try again, or choose another camera in settings.');
+    } else {
+      setMicOn(false);
+      if (screenMixerRef.current) screenMixerRef.current.setMicrophone(null);
+      else void replaceOutgoingTrack('audio', null);
+      announceMedia({ ...mediaStateRef.current, audio: false });
+      setNotice('Your microphone stopped working. Unmute to try again, or choose another microphone in settings.');
+    }
+  };
+  const watchLocalTrack = (track: MediaStreamTrack) => track.addEventListener?.('ended', () => handleLocalTrackEnded(track));
+
+  /**
+   * Gets a microphone or camera (a chosen device, one that came back, or one
+   * plugged in mid-call), sends it in place of the old one and shows it.
+   * Returns false, with a message, when the browser can't provide it.
+   */
+  const acquireLocalTrack = async (kind: MediaKind, enabled: boolean, deviceId?: string): Promise<boolean> => {
+    const stream = localStreamRef.current;
+    if (!stream) return false;
+    let track: MediaStreamTrack | undefined;
+    try {
+      const constraints: MediaTrackConstraints | boolean = deviceId ? { deviceId: { exact: deviceId } } : true;
+      const fresh = await navigator.mediaDevices.getUserMedia(kind === 'audio' ? { audio: constraints } : { video: constraints });
+      track = kind === 'audio' ? fresh.getAudioTracks()[0] : fresh.getVideoTracks()[0];
+    } catch (err) {
+      setNotice(`That ${kind === 'audio' ? 'microphone' : 'camera'} could not be used: ${describeMediaError(err)}`);
+      return false;
+    }
+    if (!track) return false;
+    if (localStreamRef.current !== stream) {
+      track.stop(); // the call ended while the browser asked
+      return false;
+    }
+    track.enabled = enabled;
+    if (kind === 'audio') {
+      if (screenMixerRef.current) screenMixerRef.current.setMicrophone(track);
+      else await replaceOutgoingTrack('audio', track);
+    } else if (!screenStreamRef.current) {
+      await replaceOutgoingTrack('video', track);
+    }
+    for (const old of kind === 'audio' ? stream.getAudioTracks() : stream.getVideoTracks()) {
+      stream.removeTrack(old);
+      old.stop();
+    }
+    stream.addTrack(track);
+    watchLocalTrack(track);
+    if (kind === 'audio') {
+      unregisterAudioAnalysis(LOCAL_SPEAKER_ID);
+      registerAudioAnalysis(LOCAL_SPEAKER_ID, stream);
+      setHasMic(true);
+    } else {
+      setHasCamera(true);
+      // Re-assigning reloads the self-view with the new camera.
+      if (!screenStreamRef.current) showLocalPreview(stream);
+    }
+    return true;
+  };
+
+  const toggleMic = async () => {
     const next = !micOn;
+    // No working microphone (none at the start, or it stopped): ask for one again.
+    if (next && !liveTrack(localStreamRef.current?.getAudioTracks()[0]) && !(await acquireLocalTrack('audio', true))) return;
     localStreamRef.current?.getAudioTracks().forEach((track) => { track.enabled = next; });
     setMicOn(next);
     announceMedia({ ...mediaStateRef.current, audio: next });
   };
 
-  const toggleCamera = () => {
+  const toggleCamera = async () => {
     const next = !cameraOn;
+    // No working camera (none at the start, or it stopped): ask for one again.
+    if (next && !liveTrack(localStreamRef.current?.getVideoTracks()[0]) && !(await acquireLocalTrack('video', true))) return;
     localStreamRef.current?.getVideoTracks().forEach((track) => { track.enabled = next; });
     setCameraOn(next);
-    announceMedia({ ...mediaStateRef.current, video: next || isScreenSharing });
+    announceMedia({ ...mediaStateRef.current, video: next || !!screenStreamRef.current });
   };
 
-  const replaceOutgoingTrack = async (kind: 'audio' | 'video', track: MediaStreamTrack) => {
-    await Promise.all(
-      Array.from(peerConnectionsRef.current.values()).map((pc) => {
-        const sender = pc.getSenders().find((s) => s.track?.kind === kind);
-        return sender ? sender.replaceTrack(track) : Promise.resolve();
-      })
-    );
-  };
-
-  // Swaps the outgoing video track on every active peer connection from the
-  // camera to a captured screen/window/tab — `replaceTrack` doesn't
-  // renegotiate the connection, so remote peers just start seeing new frames
-  // on the same track they already have, no extra signaling needed.
-  const startScreenShare = async () => {
-    try {
-      const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
-      const screenTrack = screenStream.getVideoTracks()[0];
-      if (!screenTrack) return;
-
-      screenStreamRef.current = screenStream;
-      await replaceOutgoingTrack('video', screenTrack);
-      showLocalPreview(screenStream);
-
-      // Fires when the user stops sharing via the browser's own native
-      // "Stop sharing" bar, not just our button — must be handled the same way.
-      screenTrack.onended = () => {
-        void stopScreenShare();
-      };
-
-      setIsScreenSharing(true);
-      announceMedia({ ...mediaStateRef.current, video: true });
-    } catch (err) {
-      // Most commonly the user cancelled the "share your screen" picker —
-      // not a call-ending error, just stay on camera.
-      console.warn('Screen share not started:', err);
+  // The shared screen's sound, where the browser captured it, mixed with the
+  // microphone into the audio this person already sends.
+  const startScreenSound = (screenStream: MediaStream): boolean => {
+    const sound = screenStream.getAudioTracks()[0];
+    if (!sound) return false;
+    const mixer = createAudioMixer(sound, liveTrack(localStreamRef.current?.getAudioTracks()[0]));
+    if (!mixer) {
+      sound.stop();
+      setNotice('Your screen is shared, but its sound couldn’t be shared in this browser.');
+      return false;
     }
+    screenMixerRef.current = mixer;
+    void replaceOutgoingTrack('audio', mixer.track);
+    // If the browser won't start the audio engine, the mix is silent — microphone included: go back to the microphone and say so.
+    void mixer.ready.then((running) => {
+      if (running || screenMixerRef.current !== mixer) return;
+      stopScreenSound();
+      setScreenSoundOn(false);
+      announceMedia({ ...mediaStateRef.current, screenAudio: false });
+      setNotice('Your screen is shared, but its sound couldn’t be shared in this browser.');
+    });
+    // The sound can end on its own while the picture goes on.
+    sound.addEventListener?.('ended', () => {
+      if (screenMixerRef.current !== mixer) return;
+      stopScreenSound();
+      setScreenSoundOn(false);
+      announceMedia({ ...mediaStateRef.current, screenAudio: false });
+      setNotice('Your screen’s sound is no longer shared. Your screen still is.');
+    });
+    return true;
   };
 
+  const stopScreenSound = () => {
+    const mixer = screenMixerRef.current;
+    if (!mixer) return;
+    screenMixerRef.current = null;
+    // Back to the microphone alone (or nothing, without one).
+    void replaceOutgoingTrack('audio', liveTrack(localStreamRef.current?.getAudioTracks()[0]));
+    mixer.close();
+  };
+
+  // Swaps the outgoing video on every connection from the camera to the
+  // captured screen, window or tab (replaceTrack: no renegotiation).
+  const startScreenShare = async () => {
+    if (!shareSupported) {
+      setNotice(SCREEN_SHARE_UNAVAILABLE);
+      return;
+    }
+    if (shareStartingRef.current || screenStreamRef.current) return;
+    shareStartingRef.current = true;
+    let screenStream: MediaStream;
+    try {
+      screenStream = await requestDisplayMedia();
+    } catch (err) {
+      if (isScreenShareUnsupported(err)) setShareSupported(false);
+      // Closing the picker is a choice, not an error: then there is nothing to say.
+      const message = describeScreenShareError(err);
+      if (message) setNotice(message);
+      else console.info('Screen share cancelled');
+      return;
+    } finally {
+      shareStartingRef.current = false;
+    }
+    const screenTrack = screenStream.getVideoTracks()[0];
+    if (!screenTrack || !localStreamRef.current) {
+      // Nothing to show, or the call ended while the picker was open.
+      screenStream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+
+    screenStreamRef.current = screenStream;
+    // Fires when the user stops sharing via the browser's own native
+    // "Stop sharing" bar, not just our button — must be handled the same way
+    // (attached before anything is awaited, so an early stop is not missed).
+    screenTrack.onended = () => {
+      void stopScreenShare();
+    };
+    await replaceOutgoingTrack('video', screenTrack);
+    showLocalPreview(screenStream);
+
+    const withSound = startScreenSound(screenStream);
+    setIsScreenSharing(true);
+    setScreenSoundOn(withSound);
+    // `screen` lets everyone else put this share on their main stage.
+    announceMedia({ ...mediaStateRef.current, video: true, screen: true, screenAudio: withSound });
+    if (!withSound && screenStream.getAudioTracks().length === 0) setNotice(SCREEN_SOUND_UNAVAILABLE);
+  };
+
+  // Reads only refs: also runs from the browser's "Stop sharing" bar, long after the render that started the share.
   const stopScreenShare = async () => {
     const screenStream = screenStreamRef.current;
     if (!screenStream) return;
-
-    screenStream.getTracks().forEach((t) => t.stop());
     screenStreamRef.current = null;
+    stopScreenSound();
+    screenStream.getTracks().forEach((track) => track.stop());
 
-    const cameraTrack = localStreamRef.current?.getVideoTracks()[0];
-    if (cameraTrack) await replaceOutgoingTrack('video', cameraTrack);
-
+    // Back to the camera — or to sending no video, for someone without one.
+    const camera = liveTrack(localStreamRef.current?.getVideoTracks()[0]);
+    await replaceOutgoingTrack('video', camera);
     if (localStreamRef.current) showLocalPreview(localStreamRef.current);
 
     setIsScreenSharing(false);
-    announceMedia({ ...mediaStateRef.current, video: cameraOn && hasCamera });
+    setScreenSoundOn(false);
+    announceMedia({ ...mediaStateRef.current, video: cameraOnRef.current && !!camera, screen: false, screenAudio: false });
   };
 
   // Switch microphone / camera mid-call (where the browser supports it).
   const switchDevice = async (kind: 'audioinput' | 'videoinput', deviceId: string) => {
-    const stream = localStreamRef.current;
-    if (!stream) return;
-    try {
-      const fresh = await navigator.mediaDevices.getUserMedia(
-        kind === 'audioinput' ? { audio: { deviceId: { exact: deviceId } } } : { video: { deviceId: { exact: deviceId } } }
-      );
-      const track = kind === 'audioinput' ? fresh.getAudioTracks()[0] : fresh.getVideoTracks()[0];
-      if (!track) return;
-      const old = kind === 'audioinput' ? stream.getAudioTracks()[0] : stream.getVideoTracks()[0];
-      track.enabled = kind === 'audioinput' ? micOn : cameraOn;
-      if (!(kind === 'videoinput' && isScreenSharing)) await replaceOutgoingTrack(kind === 'audioinput' ? 'audio' : 'video', track);
-      if (old) {
-        stream.removeTrack(old);
-        old.stop();
-      }
-      stream.addTrack(track);
-      if (kind === 'audioinput') {
-        unregisterAudioAnalysis(LOCAL_SPEAKER_ID);
-        registerAudioAnalysis(LOCAL_SPEAKER_ID, stream);
-      } else if (!isScreenSharing) {
-        showLocalPreview(stream);
-      }
-    } catch (err) {
-      setNotice(`That ${kind === 'audioinput' ? 'microphone' : 'camera'} could not be used: ${describeMediaError(err)}`);
-    }
+    if (kind === 'audioinput') await acquireLocalTrack('audio', micOn, deviceId);
+    else await acquireLocalTrack('video', cameraOn, deviceId);
   };
 
   const handleEndCall = () => onEndCallRef.current();
@@ -759,13 +1064,68 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
               ? 'connected'
               : 'connecting';
   const totalTiles = remotePeers.length + 1;
+  // The grid's columns follow the space actually available (a phone held
+  // upright stacks tiles; a computer puts them side by side).
+  const [gridElement, setGridElement] = useState<HTMLDivElement | null>(null);
+  const gridSize = useElementSize(gridElement);
+  const gridColumns = gridSize ? bestColumns(totalTiles, gridSize.width, gridSize.height, TILE_GAP) : null;
+  const tileIds = [LOCAL_SPEAKER_ID, ...remotePeers.map((peer) => peer.socketId)];
+  const presenterId = remotePeers.find((peer) => remoteMedia[peer.socketId]?.screen)?.socketId ?? null;
+  const pinned = pinnedId && tileIds.includes(pinnedId) ? pinnedId : null;
+  const spotlightId = pinned ?? (presenterId && presenterId !== dismissedPresenter ? presenterId : null);
+  const toggleMaximize = (id: string) => {
+    if (spotlightId === id) {
+      // "Back to the grid" means the grid, even while someone is presenting
+      // (their tile's Maximize brings the screen back).
+      setPinnedId(null);
+      if (presenterId) setDismissedPresenter(presenterId);
+    } else {
+      setPinnedId(id);
+    }
+  };
+  const renderTile = (id: string, variant: TileVariant) => {
+    const maximized = spotlightId === id;
+    if (id === LOCAL_SPEAKER_ID) {
+      return (
+        <VideoTile
+          key={id}
+          variant={variant}
+          videoRef={attachLocalVideo}
+          username={`${user?.username ?? 'You'} (You)`}
+          mirror={!isScreenSharing}
+          muted
+          micOn={micOn}
+          isSpeaking={activeSpeakerId === LOCAL_SPEAKER_ID && micOn}
+          hasVideo={(callType === 'video' && hasCamera && cameraOn) || isScreenSharing}
+          isSharingScreen={isScreenSharing}
+          screenSound={screenSoundOn}
+          maximized={maximized}
+          onToggleMaximize={totalTiles > 1 ? () => toggleMaximize(id) : undefined}
+        />
+      );
+    }
+    const peer = remotePeers.find((p) => p.socketId === id);
+    if (!peer) return null;
+    return (
+      <RemoteVideoTile
+        key={id}
+        variant={variant}
+        peer={peer}
+        media={remoteMedia[id]}
+        state={peerStates[id] ?? 'connecting'}
+        isSpeaking={activeSpeakerId === id}
+        maximized={maximized}
+        onToggleMaximize={() => toggleMaximize(id)}
+      />
+    );
+  };
   const callLabel = meeting ? `Meeting · ${meeting.title}` : callType === 'video' ? 'Video call' : 'Audio call';
 
   return (
     // theme-fixed: the call screen is dark by design in both themes (index.css).
     <div role="dialog" aria-modal="true" aria-label={callLabel} className="theme-fixed fixed inset-0 z-[200] flex flex-col bg-[#0a0f1c] text-white animate-fade-in">
       {/* Top bar */}
-      <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-4">
+      <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-4 [@media(max-height:500px)]:h-11">
         <div className="flex min-w-0 items-center gap-2.5 text-sm">
           <span className="flex h-7 w-7 items-center justify-center rounded-md bg-white/[0.08]" aria-hidden="true">
             {callType === 'video' ? <Video size={14} /> : <Phone size={14} />}
@@ -800,33 +1160,9 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
       </div>
 
       <div className="relative flex min-h-0 flex-1">
-        <div className="relative flex-1 overflow-hidden">
-          {(status !== 'requesting-media' && status !== 'error') && (
-            <div className={`grid h-full w-full ${gridColsClass(totalTiles)} auto-rows-fr gap-3 p-3 sm:p-4`}>
-              <VideoTile
-                videoRef={attachLocalVideo}
-                username={`${user?.username ?? 'You'} (You)`}
-                mirror={!isScreenSharing}
-                muted
-                micOn={micOn}
-                isSpeaking={activeSpeakerId === LOCAL_SPEAKER_ID && micOn}
-                hasVideo={(callType === 'video' && hasCamera && cameraOn) || isScreenSharing}
-                isSharingScreen={isScreenSharing}
-              />
-              {remotePeers.map((peer) => (
-                <RemoteVideoTile
-                  key={peer.socketId}
-                  peer={peer}
-                  media={remoteMedia[peer.socketId]}
-                  state={peerStates[peer.socketId] ?? 'connecting'}
-                  isSpeaking={activeSpeakerId === peer.socketId}
-                />
-              ))}
-            </div>
-          )}
-
-          {/* Banners: honest connection and device messages */}
-          <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex flex-col items-center gap-2 px-3">
+        <div className="relative flex flex-1 flex-col overflow-hidden">
+          {/* Banners: honest connection and device messages — above the tiles, never covering their controls. */}
+          <div className="flex shrink-0 flex-col items-center gap-2 px-3 pt-3 empty:hidden">
             {status === 'reconnecting' && (
               <Banner tone="warning" icon={<WifiOff size={14} aria-hidden="true" />}>
                 Connection lost. Reconnecting to the call…
@@ -848,6 +1184,33 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
                 {notice}
               </Banner>
             )}
+          </div>
+
+          <div className="relative min-h-0 flex-1">
+            {(status !== 'requesting-media' && status !== 'error') &&
+              (spotlightId ? (
+                // Spotlight: the maximized tile (or the shared screen) on the stage, everyone else in a strip.
+                // Strip below the stage when the screen is upright, beside it when it is wide (computers, phones held sideways).
+                <div className="flex h-full w-full flex-col gap-3 p-3 sm:p-4 landscape:flex-row" data-layout="spotlight">
+                  <div className="relative min-h-0 min-w-0 flex-1">{renderTile(spotlightId, 'stage')}</div>
+                  <div
+                    role="group"
+                    aria-label="Other participants"
+                    className="app-scrollbar flex shrink-0 gap-3 overflow-x-auto landscape:w-44 landscape:flex-col landscape:overflow-y-auto landscape:overflow-x-hidden lg:w-56"
+                  >
+                    {tileIds.filter((id) => id !== spotlightId).map((id) => renderTile(id, 'strip'))}
+                  </div>
+                </div>
+              ) : (
+                <div
+                  ref={setGridElement}
+                  className={`grid h-full w-full ${gridColumns ? '' : gridColsClass(totalTiles)} auto-rows-fr gap-3 p-3 sm:p-4`}
+                  style={gridColumns ? { gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` } : undefined}
+                  data-layout="grid"
+                >
+                  {tileIds.map((id) => renderTile(id, 'grid'))}
+                </div>
+              ))}
           </div>
 
           {(status === 'requesting-media' || status === 'error') && (
@@ -913,13 +1276,13 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
       </div>
 
       {status !== 'error' && (
-        <div className="relative flex shrink-0 items-center justify-center gap-3 border-t border-white/[0.06] px-4 py-4">
+        <div className="relative flex shrink-0 items-center justify-center gap-3 border-t border-white/[0.06] px-4 py-4 [@media(max-height:500px)]:py-2">
           <button
             type="button"
-            onClick={toggleMic}
+            onClick={() => void toggleMic()}
             disabled={!mediaReady}
             className={controlClass(micOn)}
-            title={micOn ? 'Mute microphone' : 'Unmute microphone'}
+            title={!hasMic ? 'Microphone unavailable — click to try again' : micOn ? 'Mute microphone' : 'Unmute microphone'}
             aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'}
             aria-pressed={!micOn}
           >
@@ -927,32 +1290,46 @@ export const CallOverlay = ({ channelId, callType, socket, onEndCall, workspaceI
           </button>
 
           {callType === 'video' && (
+            // Without a working camera this asks for one again (one plugged in, or permission given since).
             <button
               type="button"
-              onClick={toggleCamera}
-              disabled={!mediaReady || !hasCamera}
+              onClick={() => void toggleCamera()}
+              disabled={!mediaReady}
               className={`${controlClass(cameraOn && hasCamera)} disabled:opacity-40`}
-              title={!hasCamera ? 'Camera unavailable' : cameraOn ? 'Turn camera off' : 'Turn camera on'}
-              aria-label={!hasCamera ? 'Camera unavailable' : cameraOn ? 'Turn camera off' : 'Turn camera on'}
-              aria-pressed={!cameraOn}
+              title={!hasCamera ? 'No camera — click to try again' : cameraOn ? 'Turn camera off' : 'Turn camera on'}
+              aria-label={cameraOn && hasCamera ? 'Turn camera off' : 'Turn camera on'}
+              aria-pressed={!(cameraOn && hasCamera)}
             >
               {cameraOn && hasCamera ? <Video size={18} /> : <VideoOff size={18} />}
             </button>
           )}
 
-          {callType === 'video' && (
-            <button
-              type="button"
-              onClick={isScreenSharing ? stopScreenShare : startScreenShare}
-              disabled={!mediaReady}
-              className={`${controlClass(true)} ${isScreenSharing ? '!bg-accent-400 !text-[#06191b]' : ''}`}
-              title={isScreenSharing ? 'Stop sharing your screen' : 'Share your screen'}
-              aria-label={isScreenSharing ? 'Stop sharing your screen' : 'Share your screen'}
-              aria-pressed={isScreenSharing}
-            >
-              {isScreenSharing ? <ScreenShareOff size={18} /> : <ScreenShare size={18} />}
-            </button>
-          )}
+          {callType === 'video' &&
+            (shareSupported ? (
+              <button
+                type="button"
+                onClick={() => void (isScreenSharing ? stopScreenShare() : startScreenShare())}
+                disabled={!mediaReady}
+                className={`${controlClass(true)} ${isScreenSharing ? '!bg-accent-400 !text-[#06191b]' : ''}`}
+                title={isScreenSharing ? 'Stop sharing your screen' : 'Share your screen'}
+                aria-label={isScreenSharing ? 'Stop sharing your screen' : 'Share your screen'}
+                aria-pressed={isScreenSharing}
+              >
+                {isScreenSharing ? <ScreenShareOff size={18} /> : <ScreenShare size={18} />}
+              </button>
+            ) : (
+              // Phones and tablets: visibly unavailable, and a tap says why (aria-disabled keeps it reachable).
+              <button
+                type="button"
+                onClick={() => setNotice(SCREEN_SHARE_UNAVAILABLE)}
+                aria-disabled="true"
+                className={`${controlClass(true)} opacity-40`}
+                title="Screen sharing isn’t available in this browser"
+                aria-label="Screen sharing isn’t available in this browser"
+              >
+                <ScreenShareOff size={18} aria-hidden="true" />
+              </button>
+            ))}
 
           <div className="relative">
             <button
@@ -1123,6 +1500,8 @@ const DeviceMenu = ({ callType, onSelect, onClose }: { callType: CallType; onSel
   );
 };
 
+type TileVariant = 'grid' | 'stage' | 'strip';
+
 interface VideoTileProps {
   videoRef: React.Ref<HTMLVideoElement>;
   username: string;
@@ -1132,56 +1511,204 @@ interface VideoTileProps {
   isSpeaking: boolean;
   hasVideo: boolean;
   isSharingScreen?: boolean;
+  /** The presented screen's sound is shared too. */
+  screenSound?: boolean;
   state?: PeerState;
+  /** Where the tile sits: the grid, the large stage of the spotlight view, or the strip beside it. */
+  variant?: TileVariant;
+  maximized?: boolean;
+  onToggleMaximize?: () => void;
 }
 
-const VideoTile = ({ videoRef, username, mirror, muted, micOn, isSpeaking, hasVideo, isSharingScreen, state = 'connected' }: VideoTileProps) => (
-  <div
-    className={`relative flex min-h-[150px] items-center justify-center overflow-hidden rounded-2xl bg-[#151d1e] ring-2 transition-shadow duration-200 animate-scale-in ${
-      isSpeaking ? 'ring-accent-400' : 'ring-transparent'
-    }`}
-  >
-    <video
-      ref={videoRef}
-      autoPlay
-      playsInline
-      muted={muted}
-      className={`h-full w-full object-cover ${mirror ? '-scale-x-100' : ''}`}
-      style={{ display: hasVideo ? 'block' : 'none' }}
-    />
-    {!hasVideo && (
-      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent-700 text-2xl font-semibold text-white" aria-hidden="true">
-        {username[0]?.toUpperCase() ?? '?'}
-      </div>
-    )}
-    {state !== 'connected' && (
-      <div className="absolute inset-0 flex items-center justify-center bg-black/45">
-        <span className="flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs text-white/85">
-          {state === 'failed' ? <AlertTriangle size={12} aria-hidden="true" /> : <Loader2 size={12} className="animate-spin" aria-hidden="true" />}
-          {state === 'failed' ? 'Connection lost' : state === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'}
-        </span>
-      </div>
-    )}
-    {isSharingScreen && (
-      <span className="absolute right-2 top-2 flex items-center gap-1 rounded-md bg-accent-400 px-2 py-0.5 text-[11px] font-semibold text-[#06191b]">
-        <ScreenShare size={12} aria-hidden="true" /> Presenting
-      </span>
-    )}
-    <span className="absolute bottom-2 left-2 flex max-w-[85%] items-center gap-1.5 rounded-md bg-black/55 px-2 py-0.5 text-xs font-medium text-white">
-      {!micOn && <MicOff size={12} className="text-[#ff8589]" aria-label="Muted" />}
-      <span className="truncate">{username}</span>
-    </span>
-  </div>
-);
+const TILE_SIZE: Record<TileVariant, string> = {
+  grid: 'min-h-[150px]',
+  stage: 'h-full w-full',
+  // A row under the stage on upright screens, a column beside it on wide ones.
+  strip: 'h-28 w-44 shrink-0 landscape:aspect-video landscape:h-auto landscape:w-full',
+};
 
-const RemoteVideoTile = ({ peer, media, state, isSpeaking }: { peer: RemotePeer; media?: MediaState; state: PeerState; isSpeaking: boolean }) => {
+const tileButton =
+  'inline-flex h-8 w-8 items-center justify-center rounded-lg bg-black/60 text-white transition-colors hover:bg-black/80 pointer-coarse:h-11 pointer-coarse:w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
+
+/** Full screen for one tile (the element, or the <video> itself where only that is allowed, as on iPhone). */
+const toggleFullscreen = (tile: HTMLElement | null) => {
+  if (!tile) return;
+  if (document.fullscreenElement) {
+    void document.exitFullscreen?.();
+    return;
+  }
+  if (tile.requestFullscreen) {
+    void tile.requestFullscreen().catch(() => undefined);
+    return;
+  }
+  (tile.querySelector('video') as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null)?.webkitEnterFullscreen?.();
+};
+
+const canFullscreen = () =>
+  typeof document !== 'undefined' &&
+  (document.fullscreenEnabled === true || typeof (HTMLVideoElement.prototype as HTMLVideoElement & { webkitEnterFullscreen?: unknown }).webkitEnterFullscreen === 'function');
+
+const VideoTile = ({
+  videoRef,
+  username,
+  mirror,
+  muted,
+  micOn,
+  isSpeaking,
+  hasVideo,
+  isSharingScreen,
+  screenSound = false,
+  state = 'connected',
+  variant = 'grid',
+  maximized = false,
+  onToggleMaximize,
+}: VideoTileProps) => {
+  const tileRef = useRef<HTMLDivElement>(null);
+  const videoElement = useRef<HTMLVideoElement | null>(null);
+  const setVideoElement = useCallback(
+    (video: HTMLVideoElement | null) => {
+      videoElement.current = video;
+      if (typeof videoRef === 'function') videoRef(video);
+      else if (videoRef) (videoRef as React.RefObject<HTMLVideoElement | null>).current = video;
+    },
+    [videoRef]
+  );
+  // A camera fills its tile unless that would crop too much of it (lib/callLayout.ts): then it sits in a centred box.
+  const [box, setBox] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    const tile = tileRef.current;
+    const video = videoElement.current;
+    if (!tile || !video || isSharingScreen || !hasVideo || typeof ResizeObserver === 'undefined') {
+      setBox(null);
+      return;
+    }
+    const update = () => {
+      const next = cameraBox(tile.clientWidth, tile.clientHeight, video.videoWidth, video.videoHeight);
+      setBox((prev) => (prev?.width === next?.width && prev?.height === next?.height ? prev : next));
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(tile);
+    video.addEventListener('resize', update);
+    video.addEventListener('loadedmetadata', update);
+    update();
+    return () => {
+      observer.disconnect();
+      video.removeEventListener('resize', update);
+      video.removeEventListener('loadedmetadata', update);
+    };
+  }, [isSharingScreen, hasVideo]);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const name = username.replace(/ \(You\)$/, '');
+  useEffect(() => {
+    if (variant !== 'stage') return;
+    const update = () => setIsFullscreen(!!tileRef.current && document.fullscreenElement === tileRef.current);
+    document.addEventListener('fullscreenchange', update);
+    return () => document.removeEventListener('fullscreenchange', update);
+  }, [variant]);
+  return (
+    <div
+      ref={tileRef}
+      data-tile={username}
+      data-variant={variant}
+      onDoubleClick={onToggleMaximize}
+      className={`group relative flex items-center justify-center overflow-hidden rounded-2xl ring-2 transition-shadow duration-200 animate-scale-in ${TILE_SIZE[variant]} ${
+        isSharingScreen ? 'bg-black' : 'bg-[#151d1e]'
+      } ${isSpeaking ? 'ring-accent-400' : 'ring-transparent'}`}
+    >
+      <video
+        ref={setVideoElement}
+        autoPlay
+        playsInline
+        muted={muted}
+        // A shared screen is shown whole (letterboxed), never cropped; a camera fills its tile, or its box.
+        className={`${box ? 'rounded-xl' : 'h-full w-full'} ${isSharingScreen ? 'object-contain' : 'object-cover'} ${mirror ? '-scale-x-100' : ''}`}
+        style={{ display: hasVideo ? 'block' : 'none', ...(box ?? {}) }}
+      />
+      {!hasVideo && (
+        <div
+          className={`flex items-center justify-center rounded-full bg-accent-700 font-semibold text-white ${variant === 'strip' ? 'h-10 w-10 text-base' : 'h-16 w-16 text-2xl'}`}
+          aria-hidden="true"
+        >
+          {username[0]?.toUpperCase() ?? '?'}
+        </div>
+      )}
+      {state !== 'connected' && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/45">
+          <span className="flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs text-white/85">
+            {state === 'failed' ? <AlertTriangle size={12} aria-hidden="true" /> : <Loader2 size={12} className="animate-spin" aria-hidden="true" />}
+            {state === 'failed' ? 'Connection lost' : state === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'}
+          </span>
+        </div>
+      )}
+      {isSharingScreen && (
+        <span className="absolute left-2 top-2 flex items-center gap-1 rounded-md bg-accent-400 px-2 py-0.5 text-[11px] font-semibold text-[#06191b]">
+          <ScreenShare size={12} aria-hidden="true" /> Presenting
+          {screenSound && <Volume2 size={12} role="img" aria-label="with sound" />}
+        </span>
+      )}
+      {onToggleMaximize && (
+        // Shown on touch screens; on hover or keyboard focus with a mouse.
+        <div
+          className="absolute right-2 top-2 flex gap-1.5 transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100"
+          onDoubleClick={(event) => event.stopPropagation()}
+        >
+          {variant === 'stage' && canFullscreen() && (
+            <button
+              type="button"
+              className={tileButton}
+              onClick={() => toggleFullscreen(tileRef.current)}
+              aria-label={isFullscreen ? 'Exit full screen' : `Show ${name} full screen`}
+              title={isFullscreen ? 'Exit full screen' : 'Full screen'}
+            >
+              {isFullscreen ? <Minimize2 size={16} aria-hidden="true" /> : <Fullscreen size={16} aria-hidden="true" />}
+            </button>
+          )}
+          {!isFullscreen && (
+          <button
+            type="button"
+            className={tileButton}
+            onClick={onToggleMaximize}
+            aria-label={maximized ? 'Back to the grid' : `Maximize ${name}`}
+            aria-pressed={maximized}
+            title={maximized ? 'Back to the grid' : 'Maximize'}
+          >
+            {maximized ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
+          </button>
+          )}
+        </div>
+      )}
+      <span className="absolute bottom-2 left-2 flex max-w-[85%] items-center gap-1.5 rounded-md bg-black/55 px-2 py-0.5 text-xs font-medium text-white">
+        {!micOn && <MicOff size={12} className="text-[#ff8589]" aria-label="Muted" />}
+        <span className="truncate">{username}</span>
+      </span>
+    </div>
+  );
+};
+
+const RemoteVideoTile = ({
+  peer,
+  media,
+  state,
+  isSpeaking,
+  variant,
+  maximized,
+  onToggleMaximize,
+}: {
+  peer: RemotePeer;
+  media?: MediaState;
+  state: PeerState;
+  isSpeaking: boolean;
+  variant?: TileVariant;
+  maximized?: boolean;
+  onToggleMaximize?: () => void;
+}) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   // The announced camera state wins (a disabled remote track still "exists").
   const hasVideoTrack = peer.stream.getVideoTracks().length > 0 && media?.video !== false;
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.srcObject = peer.stream;
-  }, [peer.stream]);
+  }, [peer.stream, variant]);
 
   return (
     <VideoTile
@@ -1190,7 +1717,12 @@ const RemoteVideoTile = ({ peer, media, state, isSpeaking }: { peer: RemotePeer;
       micOn={media?.audio !== false}
       isSpeaking={isSpeaking}
       hasVideo={hasVideoTrack}
+      isSharingScreen={media?.screen === true}
+      screenSound={media?.screen === true && media.screenAudio === true}
       state={state}
+      variant={variant}
+      maximized={maximized}
+      onToggleMaximize={onToggleMaximize}
     />
   );
 };

@@ -123,12 +123,15 @@ export const ProjectsPage = () => {
   const loadMore = async () => {
     if (!nextCursor) return;
     setLoadingMore(true);
+    // A newer list request (another view, filter or a live refresh) replaced this page's list: drop this answer.
+    const request = requestRef.current;
     try {
       const page = await listProjects(workspaceId, { status, cursor: nextCursor, ...(debounced ? { q: debounced } : {}) });
+      if (request !== requestRef.current) return;
       setProjects((list) => [...(list ?? []), ...page.projects.filter((p) => !list?.some((x) => x.id === p.id))]);
       setNextCursor(page.nextCursor);
     } catch (err) {
-      setError(errorMessage(err, 'More projects could not be loaded.'));
+      if (request === requestRef.current) setError(errorMessage(err, 'More projects could not be loaded.'));
     } finally {
       setLoadingMore(false);
     }

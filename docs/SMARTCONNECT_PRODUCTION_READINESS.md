@@ -306,6 +306,7 @@ This SQL was checked against the current schema on a local database. It was **no
 - **Real-time:** a middlebox that accepts the WebSocket upgrade and then drops it gets no polling fallback. More than one backend instance needs Redis plus sticky sessions.
 - **One account per browser profile.** A sign-in in another tab switches every tab of that profile, and anything in progress there (for example a call) ends.
 - **Redis multi-instance tests** (21) are not run in CI or locally (no Redis). They cover a configuration production doesn't use.
+- **SECURITY EXCEPTION (acknowledged temporary P1, approved 2026-12-01):** sign-up does not verify e-mail ownership, so an account's address is a claim, not an identity. Risk, affected workflows, the safeguards in place, the remaining exposure and the condition for removing the exception: [`SECURITY_TEMPORARY_UNVERIFIED_SIGNUP.md`](SECURITY_TEMPORARY_UNVERIFIED_SIGNUP.md).
 - **M15:** sign-up still reveals whether an e-mail is registered. This is a product decision that needs e-mail verification first.
 - **L7:** the minimum password length stays at 6 (a documented product rule); people see a strength hint.
 - **M18:** serial database round trips were reduced. Co-locating the API and the database (Neon ap-southeast-1; Render's default region is Oregon) removes most of the remaining latency.

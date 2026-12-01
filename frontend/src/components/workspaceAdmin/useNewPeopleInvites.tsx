@@ -143,6 +143,8 @@ export const useNewPeopleInvites = ({
               ? 'New addresses get a Member account and an activation e-mail (or one-time details for you to share). Anyone who already has an account gets an invitation to accept instead.'
               : 'Each gets an invitation to join as a Member. People who already have an account see it in SmartConnect; new people create their account from the link first.'}
           </p>
+          {/* SECURITY EXCEPTION — temporary unverified sign-up (docs/SECURITY_TEMPORARY_UNVERIFIED_SIGNUP.md). */}
+          <p>E-mail addresses are not verified at sign-up yet: when an address already has an account, make sure it is the person you mean.</p>
           {invalid.length > 0 && (
             <p className="text-danger [overflow-wrap:anywhere]">
               Not valid, so not sent: {invalid.join(', ')}

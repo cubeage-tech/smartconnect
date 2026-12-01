@@ -337,9 +337,14 @@ export const broadcastMessage = async (adminId: string, channelId: string, conte
     throw new HttpError(400, 'Broadcast message content is required');
   }
 
-  const channel = await prisma.channel.findUnique({ where: { id: channelId }, select: { workspaceId: true, name: true } });
+  const channel = await prisma.channel.findUnique({ where: { id: channelId }, select: { workspaceId: true, name: true, isDM: true } });
   if (!channel) {
     throw new HttpError(404, 'Channel not found');
+  }
+  // Announcements go to channels. A direct or group conversation is private to
+  // its participants (admin search and message moderation exclude DMs too).
+  if (channel.isDM) {
+    throw new HttpError(400, 'Announcements can only be posted to channels, not to direct messages.');
   }
 
   const message = await prisma.message.create({

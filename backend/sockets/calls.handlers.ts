@@ -364,10 +364,11 @@ export const registerCallHandlers = (io: Server, socket: AuthenticatedSocket) =>
   // did that fresh check moments earlier (see its own comment below).
   const isActiveInCall = (channelId: string) => socket.rooms.has(callRoom(channelId));
 
-  socket.on('webrtc:join', async (data: { channelId?: unknown; media?: { audio?: unknown; video?: unknown } }) => {
+  socket.on('webrtc:join', async (data: { channelId?: unknown; media?: { audio?: unknown; video?: unknown; screen?: unknown; screenAudio?: unknown } }) => {
     const channelId = data?.channelId;
     if (!isUuid(channelId)) return;
-    const media = { audio: data?.media?.audio !== false, video: data?.media?.video === true };
+    const screen = data?.media?.screen === true;
+    const media = { audio: data?.media?.audio !== false, video: data?.media?.video === true, screen, screenAudio: screen && data?.media?.screenAudio === true };
 
     try {
       if (!(await verifyCallAccess(user.id, channelId))) {
@@ -502,14 +503,21 @@ export const registerCallHandlers = (io: Server, socket: AuthenticatedSocket) =>
     if (isUuid(data?.channelId)) removeFromCall(io, socket.id, data.channelId).catch((err) => console.error('webrtc:leave failed:', err));
   });
 
-  // T.32: microphone/camera on-off, relayed to the other participants of the
-  // same call only (the sender must be in it). Lets peers show "camera off"
-  // and "muted" instead of a black or silent tile.
-  socket.on('webrtc:media-state', (data: { channelId?: unknown; audio?: unknown; video?: unknown }) => {
+  // T.32: microphone/camera on-off — and whether the sender is presenting
+  // their screen — relayed to the other participants of the same call only
+  // (the sender must be in it). Lets peers show "camera off" and "muted"
+  // instead of a black or silent tile, and put a shared screen on the main
+  // stage. `screen` (presenting) and `screenAudio` (the presented screen's
+  // sound is shared too) are optional (older clients omit them) and must be
+  // booleans; there is no screen sound without a screen.
+  socket.on('webrtc:media-state', (data: { channelId?: unknown; audio?: unknown; video?: unknown; screen?: unknown; screenAudio?: unknown }) => {
     const channelId = data?.channelId;
     if (!isUuid(channelId) || typeof data.audio !== 'boolean' || typeof data.video !== 'boolean') return;
+    if (data.screen !== undefined && typeof data.screen !== 'boolean') return;
+    if (data.screenAudio !== undefined && typeof data.screenAudio !== 'boolean') return;
     if (!isActiveInCall(channelId)) return;
-    const media = { audio: data.audio, video: data.video };
+    const screen = data.screen === true;
+    const media = { audio: data.audio, video: data.video, screen, screenAudio: screen && data.screenAudio === true };
     socket.to(callRoom(channelId)).emit('webrtc:media-state', { channelId, socketId: socket.id, ...media });
     calls()
       .setMedia(channelId, socket.id, media)

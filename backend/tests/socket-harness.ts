@@ -66,7 +66,9 @@ export const useSocketHarness = () => {
       });
     });
 
-  return { connect };
+  /** The server's address, for tests that open connections themselves. */
+  const url = () => baseUrl;
+  return { connect, url };
 };
 
 export interface AckResult {

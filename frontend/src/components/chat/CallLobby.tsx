@@ -124,6 +124,12 @@ export const CallLobby = ({ callType, title, joinLabel, onJoin, onCancel }: Call
     release();
     onJoin({ audio: micOn, video: callType === 'video' && hasCamera && camOn, audioDeviceId: micId, videoDeviceId: camId });
   };
+  // A blocked or missing microphone doesn't keep anyone out: they can join to
+  // see and hear the others (CallOverlay sends whatever does work, if anything).
+  const joinWithoutMicrophone = () => {
+    release();
+    onJoin({ audio: false, video: false });
+  };
   const cancel = () => {
     release();
     onCancel();
@@ -168,6 +174,21 @@ export const CallLobby = ({ callType, title, joinLabel, onJoin, onCancel }: Call
               </div>
             )}
           </div>
+
+          {state === 'error' && typeof RTCPeerConnection === 'function' && (
+            <div className="mt-3 flex flex-col items-center gap-2 text-center">
+              <p className="text-sm text-fg-muted">
+                {callType === 'video' ? 'You can still join to see and hear everyone — they won’t hear you.' : 'You can still join to hear everyone — they won’t hear you.'}
+              </p>
+              <button
+                type="button"
+                onClick={joinWithoutMicrophone}
+                className="rounded-lg border border-line px-3 py-2 pointer-coarse:min-h-11 text-sm font-semibold text-fg hover:bg-surface-tertiary"
+              >
+                Join without microphone
+              </button>
+            </div>
+          )}
 
           {state === 'ready' && (
             <div className="mt-3 flex items-center gap-2" aria-label="Microphone level">

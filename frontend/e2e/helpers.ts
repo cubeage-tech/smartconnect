@@ -37,8 +37,12 @@ export const signUp = async (page: Page, user: E2EUser) => {
     {
       input:
         `CREATE EXTENSION IF NOT EXISTS pgcrypto;\n` +
-        `INSERT INTO "User" (id, username, email, password, "updatedAt") ` +
-        `VALUES (gen_random_uuid()::text, :'username', :'email', crypt(:'password', gen_salt('bf', 12)), now()) RETURNING id;\n`,
+        // Timestamps in UTC, as the app (Prisma) writes them. The column default would use this
+        // database session's local time zone, making the account look hours newer than it is
+        // (which matters: invitations sent before an account existed are answered only through
+        // their link — docs/SECURITY_TEMPORARY_UNVERIFIED_SIGNUP.md).
+        `INSERT INTO "User" (id, username, email, password, "createdAt", "updatedAt") ` +
+        `VALUES (gen_random_uuid()::text, :'username', :'email', crypt(:'password', gen_salt('bf', 12)), now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC') RETURNING id;\n`,
       stdio: ['pipe', 'pipe', 'pipe'], // capture stderr (a NOTICE on re-run; errors surface in the thrown exception)
     }
   ).toString();

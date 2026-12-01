@@ -81,12 +81,15 @@ export const MyTasksPage = () => {
   const loadMore = async () => {
     if (!nextCursor) return;
     setLoadingMore(true);
+    // A newer list request (another view, filter or a live refresh) replaced this page's list: drop this answer.
+    const request = requestRef.current;
     try {
       const page = await listMyTasks(workspaceId, view, { limit: 50, cursor: nextCursor });
+      if (request !== requestRef.current) return;
       setTasks((list) => [...(list ?? []), ...page.tasks.filter((t) => !list?.some((x) => x.id === t.id))]);
       setNextCursor(page.nextCursor);
     } catch (err) {
-      setError(errorMessage(err, 'More tasks could not be loaded.'));
+      if (request === requestRef.current) setError(errorMessage(err, 'More tasks could not be loaded.'));
     } finally {
       setLoadingMore(false);
     }

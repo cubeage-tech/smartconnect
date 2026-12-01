@@ -784,15 +784,18 @@ const Comments = ({ task, canComment, onReload }: { task: TaskDetail; canComment
   };
 
   const saveEdit = async () => {
-    if (!editing) return;
+    if (!editing || busy) return; // a double click saves once
     const value = editing.body.trim();
     if (!value) return;
+    setBusy(true);
     try {
       await editComment(editing.id, value);
       setEditing(null);
       await onReload();
     } catch (err) {
       toast.error(errorMessage(err, 'The comment could not be saved.'));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -843,7 +846,7 @@ const Comments = ({ task, canComment, onReload }: { task: TaskDetail; canComment
                     className={`${inputClass} resize-y`}
                   />
                   <div className="flex gap-2">
-                    <Button size="sm" onClick={() => void saveEdit()} disabled={!editing.body.trim()}>
+                    <Button size="sm" onClick={() => void saveEdit()} disabled={busy || !editing.body.trim()}>
                       Save
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>

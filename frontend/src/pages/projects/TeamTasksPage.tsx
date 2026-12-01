@@ -117,12 +117,15 @@ export const TeamTasksPage = () => {
   const loadMore = async () => {
     if (!nextCursor) return;
     setLoadingMore(true);
+    // A newer list request (another view, filter or a live refresh) replaced this page's list: drop this answer.
+    const request = listRequest.current;
     try {
       const page = await listTeamTasks(workspaceId, { ...filters, limit: PAGE, cursor: nextCursor });
+      if (request !== listRequest.current) return;
       setTasks((list) => [...(list ?? []), ...page.tasks.filter((t) => !list?.some((x) => x.id === t.id))]);
       setNextCursor(page.nextCursor);
     } catch (err) {
-      setError(errorMessage(err, 'More tasks could not be loaded.'));
+      if (request === listRequest.current) setError(errorMessage(err, 'More tasks could not be loaded.'));
     } finally {
       setLoadingMore(false);
     }

@@ -77,6 +77,10 @@ export const registerPresenceHandlers = (io: Server, socket: AuthenticatedSocket
     return true;
   })().catch((err) => {
     console.error('presence init failed:', err instanceof Error ? err.message : err);
+    // Without presence this socket is in no workspace room for the whole
+    // session (no workspace, project, task or presence events): disconnect
+    // it so the client reconnects and tries again (with backoff).
+    socket.disconnect(true);
     return false;
   });
 

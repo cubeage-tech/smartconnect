@@ -133,8 +133,11 @@ export const destroyFilesOfDeletedMessages = async (messages: { id: string; file
   for (const m of messages) {
     const legacy = parseLegacyUploadUrl(m.fileUrl);
     if (!legacy) continue;
-    // Only when no other message still points at the same legacy file.
-    const stillUsed = await prisma.message.count({ where: { fileUrl: m.fileUrl } });
+    // Only when no other message still points at the same legacy file — by
+    // its stored name, not the exact URL: a variant of someone else's URL
+    // (version segment dropped, another extension) names the same file, and
+    // sending then deleting such a variant must not destroy their upload.
+    const stillUsed = await prisma.message.count({ where: { fileUrl: { contains: `/${legacy.publicId}` } } });
     if (stillUsed > 0) continue;
     await cloudinary.uploader.destroy(legacy.publicId, { resource_type: legacy.resourceType, type: legacy.deliveryType, invalidate: true }).catch(() => undefined);
   }
@@ -144,6 +147,8 @@ export const destroyFilesOfDeletedMessages = async (messages: { id: string; file
 export const sweepOrphanAttachments = async (now = Date.now()) => {
   const orphans = await prisma.attachment.findMany({
     where: { messageId: null, taskId: null, avatarOf: { is: null }, createdAt: { lt: new Date(now - ORPHAN_GRACE_MS) } },
+    // Oldest first, so the backlog drains in order instead of re-picking an arbitrary 200 each run.
+    orderBy: { createdAt: 'asc' },
     take: 200,
   });
   return destroyAttachments(orphans);

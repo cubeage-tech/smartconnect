@@ -69,22 +69,24 @@ export const ChannelManagement = () => {
   useEffect(() => {
     if (!socket) return;
 
-    socket.on('admin:channel:list:updated', (data: any) => {
+    const onListUpdated = (data: { action?: string; channelId?: string }) => {
       if (data.action === 'deleted') {
         setChannels(prev => prev.filter(c => c.id !== data.channelId));
         setSuccess('Channel deleted!');
         setTimeout(() => setSuccess(null), 3000);
       }
-    });
-
-    socket.on('error', (err: string) => {
+    };
+    const onError = (err: string) => {
       setError(err);
       setTimeout(() => setError(null), 3000);
-    });
+    };
+    socket.on('admin:channel:list:updated', onListUpdated);
+    socket.on('error', onError);
 
+    // Only this panel's own listeners: a bare off('error') also removed the socket's other error handlers.
     return () => {
-      socket.off('admin:channel:list:updated');
-      socket.off('error');
+      socket.off('admin:channel:list:updated', onListUpdated);
+      socket.off('error', onError);
     };
   }, [socket]);
 

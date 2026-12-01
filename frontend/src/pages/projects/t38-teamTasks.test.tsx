@@ -167,3 +167,28 @@ describe('My Tasks — the member’s actions (T.38)', () => {
     expect(screen.queryByRole('button', { name: 'Start Task t3' })).not.toBeInTheDocument();
   });
 });
+
+describe('My tasks: a late “Load more” from a view the person already left', () => {
+  it('is dropped instead of mixing the old view’s tasks into the new one', async () => {
+    const counts = { assigned: 2, created: 0, overdue: 0, dueSoon: 0, completed: 1, todo: 1, inProgress: 1, done: 1 };
+    let finishOldPage!: (value: unknown) => void;
+    api.get.mockImplementation((async (_url: string, config?: { params?: Record<string, unknown> }) => {
+      const params = config?.params ?? {};
+      if (params.cursor) return new Promise((resolve) => (finishOldPage = resolve));
+      if (params.view === 'completed') return { data: { tasks: [task('c1', { title: 'Shipped thing', status: 'DONE' })], nextCursor: null, counts } };
+      return { data: { tasks: [task('a1', { title: 'First page task' })], nextCursor: 'cursor-2', counts } };
+    }) as never);
+    render(<MemoryRouter><MyTasksPage /></MemoryRouter>);
+    expect(await screen.findByText('First page task')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Load more/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Completed/ }));
+    expect(await screen.findByText('Shipped thing')).toBeInTheDocument();
+
+    await act(async () => finishOldPage({ data: { tasks: [task('a2', { title: 'Old view, page two' })], nextCursor: 'cursor-3', counts } }));
+    expect(screen.queryByText('Old view, page two')).toBeNull();
+    expect(screen.getByText('Shipped thing')).toBeInTheDocument();
+    // The completed view has no further page; the old view's cursor must not come back.
+    expect(screen.queryByRole('button', { name: /Load more/ })).toBeNull();
+  });
+});

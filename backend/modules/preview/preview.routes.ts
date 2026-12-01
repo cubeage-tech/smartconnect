@@ -1,5 +1,5 @@
 import { NextFunction, Response, Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import { userRateLimit } from '../../middleware/userRateLimit.middleware';
 import { AuthenticatedRequest } from '../../middleware/auth.middleware';
 import { requireSessionUser } from '../../middleware/identity.middleware';
 import { getLinkPreview } from './preview.service';
@@ -9,15 +9,8 @@ const router = Router();
 
 // Keyed on the authenticated user rather than the IP, so it works correctly
 // behind Render's proxy without changing the app-wide `trust proxy` setting.
-const previewLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  limit: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  keyGenerator: (req) => (req as AuthenticatedRequest).user?.id ?? 'anonymous',
-  skip: () => process.env.NODE_ENV === 'test',
-  message: { error: 'Too many preview requests. Please slow down.' },
-});
+// (userRateLimit: the same budget across instances when REDIS_URL is set.)
+const previewLimiter = userRateLimit(30, 60 * 1000, 'Too many preview requests. Please slow down.');
 
 // POST /api/preview — previously public and unrestricted (audit SEC-04).
 router.post('/preview', ...requireSessionUser, previewLimiter, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {

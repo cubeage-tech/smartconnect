@@ -236,6 +236,11 @@ describe('existing accounts: in-app invitations', () => {
     const { lead, workspaceId } = await leadWithWorkspace();
     const person = await createAndLoginUser();
     const expired = await invite(lead, workspaceId, person.user.email);
+    // Expiry is simulated by moving the invitation 15 days back. An invitation to an existing
+    // account is always sent after the account was created, so the account is moved back too
+    // (an invitation from before an account existed is answered only through its link —
+    // docs/SECURITY_TEMPORARY_UNVERIFIED_SIGNUP.md).
+    await prisma.user.update({ where: { id: person.user.id }, data: { createdAt: new Date(Date.now() - 30 * DAY) } });
     await prisma.invitation.update({ where: { id: expired.body.id }, data: { createdAt: new Date(Date.now() - 15 * DAY) } });
     expect((await as(person).get('/api/invitations/received')).body).toEqual([]);
     expect((await as(person).post(`/api/invitations/received/${expired.body.id}/accept`)).status).toBe(400);

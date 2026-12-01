@@ -15,6 +15,9 @@ export const socketServerUrl = (env: { VITE_BACKEND_URL?: string; VITE_API_URL?:
 // Network-level failures (retry silently) vs. refusals by the server's
 // authentication check (the session may be over — ask the API).
 const TRANSPORT_ERRORS = /xhr poll error|websocket error|timeout|transport/i;
+// Reconnecting after the server refused or ended the connection: 1 s, 2 s, 4 s … up to 30 s.
+export const RECONNECT_BASE_MS = 1_000;
+export const RECONNECT_MAX_MS = 30_000;
 
 export const useSocket = (token: string | null) => {
   const [socket, setSocket] = useState<Socket | null>(null);
@@ -43,12 +46,35 @@ export const useSocket = (token: string | null) => {
 
     setSocket(newSocket);
 
+    // socket.io retries network failures by itself, but never a connection
+    // the server refused (its authentication check — e.g. "Authentication
+    // unavailable" during a database blip) or ended (it also ends sockets it
+    // couldn't set up). Those are retried here, with capped exponential
+    // backoff so a server that keeps refusing isn't hammered; the count
+    // resets once a connection is fully set up.
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let retries = 0;
+    const reconnectSoon = () => {
+      if (retryTimer || newSocket.connected) return;
+      const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** retries);
+      retries += 1;
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        if (!newSocket.connected && !newSocket.active) newSocket.connect();
+      }, delay);
+    };
+    newSocket.on('subscriptions:ready', () => {
+      retries = 0;
+    });
+
     // T.32 (audit FE-11): when the server refuses the socket's session, check
     // the session over REST — a 401 there signs the user out (AuthContext's
-    // interceptor) instead of the socket retrying a dead token forever.
+    // interceptor, which also closes this socket) instead of the socket
+    // retrying a dead token forever.
     let lastProbe = 0;
     newSocket.on('connect_error', (err) => {
       console.warn('Socket connection error:', err.message);
+      if (!newSocket.active) reconnectSoon();
       if (TRANSPORT_ERRORS.test(err.message) || Date.now() - lastProbe < 15_000) return;
       lastProbe = Date.now();
       axios.get('/api/auth/me').catch(() => undefined);
@@ -59,13 +85,12 @@ export const useSocket = (token: string | null) => {
     });
 
     newSocket.on('disconnect', (reason) => {
-      if (reason === 'io server disconnect') {
-        // the disconnection was initiated by the server, you need to reconnect manually
-        newSocket.connect();
-      }
+      // Ended by the server: socket.io won't reconnect by itself.
+      if (reason === 'io server disconnect') reconnectSoon();
     });
 
     return () => {
+      if (retryTimer) clearTimeout(retryTimer);
       newSocket.disconnect();
     };
   }, [token]);

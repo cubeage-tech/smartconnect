@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { app } from '../app';
+import { INVITATION_TTL_MS } from '../lib/policy';
 import { prisma } from '../lib/prisma';
 import { createWorkspace, TestUser } from './collab-helpers';
 import { authHeader, createAndLoginUser, grantTier } from './helpers';
@@ -122,6 +123,74 @@ describe('workspace member discovery (Add people)', () => {
     expect((await as(member).post(`/api/workspaces/${workspaceId}/members`, { userIds: [outsider.id] })).status).toBe(403);
     const shared = await prisma.workspace.findFirst({ where: { isDefault: true }, select: { id: true } });
     if (shared) expect((await candidates(lead, shared.id)).status).toBe(403);
+  });
+
+  it('offers only active accounts, and lists people without a profile, display name or photo (nulls, not an error)', async () => {
+    const admin = await createAndLoginUser({ role: 'ADMIN' });
+    const { lead, workspaceId } = await leadWithWorkspace(admin);
+    const t = tag();
+    // Created directly, so none of them has a UserProfile row at all; two are not active.
+    await prisma.user.createMany({
+      data: (['bare', 'suspended', 'banned'] as const).map((kind) => ({
+        username: `opt_${t}_${kind}`,
+        email: `opt_${t}_${kind}@example.test`,
+        password: 'never-signs-in',
+        status: kind === 'suspended' ? ('SUSPENDED' as const) : kind === 'banned' ? ('BANNED' as const) : ('ACTIVE' as const),
+      })),
+    });
+    // A profile with a display name and no photo.
+    const named = await provision(admin, { username: `opt_${t}_named`, displayName: `Named ${t}` });
+
+    const res = await candidates(lead, workspaceId, `opt_${t}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.users).toEqual([
+      { id: expect.any(String), username: `opt_${t}_bare`, displayName: null, avatarId: null, isMember: false, invitationPending: false },
+      { id: named.id, username: `opt_${t}_named`, displayName: `Named ${t}`, avatarId: null, isMember: false, invitationPending: false },
+    ]);
+    // Inactive accounts are never offered, not even by their exact username or login.
+    for (const kind of ['suspended', 'banned']) {
+      expect((await candidates(lead, workspaceId, `opt_${t}_${kind}`)).body.users).toEqual([]);
+      expect((await candidates(lead, workspaceId, `opt_${t}_${kind}@example.test`)).body.users).toEqual([]);
+    }
+  });
+
+  it("marks only this workspace's members and live invitations; another workspace's state never shows, and its manager is refused", async () => {
+    const admin = await createAndLoginUser({ role: 'ADMIN' });
+    const a = await leadWithWorkspace(admin);
+    const b = await leadWithWorkspace(admin);
+    const t = tag();
+    const member = await provision(admin, { username: `iso_${t}_member` });
+    const invited = await provision(admin, { username: `iso_${t}_pending` });
+    const expired = await provision(admin, { username: `iso_${t}_expired` });
+
+    // Workspace B: one joins, one stays invited.
+    expect((await as(b.lead).post(`/api/workspaces/${b.workspaceId}/members`, { userIds: [member.id, invited.id] })).status).toBe(200);
+    const toAccept = (await receivedFor(member)).find((r) => r.workspace.id === b.workspaceId)!;
+    expect((await as(member).post(`/api/invitations/received/${toAccept.id}/accept`)).status).toBe(200);
+    // Workspace A: an invitation older than its lifetime no longer counts as pending.
+    expect((await as(a.lead).post(`/api/workspaces/${a.workspaceId}/members`, { userId: expired.id })).status).toBe(201);
+    await prisma.invitation.updateMany({
+      where: { workspaceId: a.workspaceId, email: expired.loginId },
+      data: { createdAt: new Date(Date.now() - INVITATION_TTL_MS - 60_000) },
+    });
+
+    const flags = (res: request.Response) =>
+      (res.body.users as { username: string; isMember: boolean; invitationPending: boolean }[]).map((u) => [u.username, u.isMember, u.invitationPending]);
+    const inA = await candidates(a.lead, a.workspaceId, `iso_${t}`);
+    expect(flags(inA)).toEqual([
+      [`iso_${t}_expired`, false, false],
+      [`iso_${t}_member`, false, false],
+      [`iso_${t}_pending`, false, false],
+    ]);
+    expect(JSON.stringify(inA.body)).not.toContain(b.workspaceId);
+    expect(flags(await candidates(b.lead, b.workspaceId, `iso_${t}`))).toEqual([
+      [`iso_${t}_expired`, false, false],
+      [`iso_${t}_member`, true, false],
+      [`iso_${t}_pending`, false, true],
+    ]);
+    // Managing one workspace gives no view of another's.
+    expect((await candidates(a.lead, b.workspaceId)).status).toBe(403);
+    expect((await candidates(b.lead, a.workspaceId, `iso_${t}`)).status).toBe(403);
   });
 });
 

@@ -93,7 +93,7 @@ export const InviteMemberModal = ({ isOpen, onClose, workspaceId }: InviteMember
       setLastInvite(result.inviteLink ? { email: value, link: result.inviteLink, existingAccount: !!result.existingAccount } : null);
       if (result.duplicate) toast.info(`An invitation for ${value} is already pending — its link is below.`);
       else if (result.emailSent) toast.success(`Invitation sent to ${value}.`);
-      else if (result.existingAccount) toast.success(`Invitation saved for ${value} — they already have an account and will see it in SmartConnect.`);
+      else if (result.existingAccount) toast.success(`Invitation saved for ${value} — they already have an account and will see it in SmartConnect. E-mail addresses are not verified at sign-up yet: make sure it's the right person.`);
       else toast.warning(`Invitation created for ${value}, but no e-mail was delivered. Share the invitation link below.`);
     } catch (err) {
       setEmailError(errorMessage(err, 'Could not send the invitation.'));

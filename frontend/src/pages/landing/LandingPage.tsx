@@ -65,21 +65,25 @@ const CtaButtons = ({ onRequestDemo, tone = 'light' }: { onRequestDemo: () => vo
 const Hero = ({ onRequestDemo }: { onRequestDemo: () => void }) => (
   <section className="lp-hero" aria-labelledby="lp-hero-title">
     <div className="lp-container lp-hero__inner">
-      <h1 id="lp-hero-title" className="lp-hero__title">
-        <span>Connect Your Team.</span> <span>Simplify Your Work.</span>
-      </h1>
-      <div className="lp-hero__aside">
-        <p className="lp-hero__text">
-          Chat, Meetings, Projects, Tasks and more — everything your team needs to collaborate, communicate and get work done in one connected workspace.
-        </p>
-        <CtaButtons onRequestDemo={onRequestDemo} />
+      <div className="lp-hero__head">
+        <h1 id="lp-hero-title" className="lp-hero__title">
+          <span>Connect Your Team.</span> <span>Simplify Your Work.</span>
+        </h1>
+        <div className="lp-hero__aside">
+          <p className="lp-hero__text">
+            Chat, Meetings, Projects, Tasks and more — everything your team needs to collaborate, communicate and get work done in one connected workspace.
+          </p>
+          <CtaButtons onRequestDemo={onRequestDemo} />
+        </div>
       </div>
 
       {/*
         The page's one rich moment. Two separate layers: the lavender
         background behind, the laptop and phone showcase in front at its own
-        proportions (object-fit: contain).
+        proportions (object-fit: contain). On desktop the stage takes the rest
+        of the window, and the visual is as large as fits in it whole.
       */}
+      <div className="lp-hero__stage">
       <div className="lp-hero__visual">
         <div className={`lp-hero__backdrop ${HERO_BACKGROUND ? 'has-image' : ''}`} data-testid="hero-background" aria-hidden="true">
           {HERO_BACKGROUND && (
@@ -97,6 +101,7 @@ const Hero = ({ onRequestDemo }: { onRequestDemo: () => void }) => (
           fetchPriority="high"
           decoding="async"
         />
+      </div>
       </div>
     </div>
   </section>
@@ -224,7 +229,7 @@ const Footer = () => (
   <footer className="lp-footer">
     <div className="lp-container lp-footer__inner">
       <div className="lp-footer__brand">
-        <Logo height={32} />
+        <Logo height={40} />
         <span className="lp-footer__tagline">{TAGLINE}</span>
       </div>
       <nav className="lp-footer__links" aria-label="Footer">

@@ -275,6 +275,29 @@ for (const width of WIDTHS) {
   });
 }
 
+for (const [width, height] of [
+  [1470, 923],
+  [1280, 720],
+  [1920, 1080],
+] as const) {
+  test(`desktop ${width}×${height}: the first screen holds the whole hero — headline, actions and the complete product`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await loadAllImages(page);
+    await settle(page);
+    const fit = await page.evaluate(() => {
+      const product = document.querySelector('.lp-hero__product')!.getBoundingClientRect();
+      const logo = document.querySelector('.lp-nav__brand .lp-logo')!.getBoundingClientRect();
+      const demo = [...document.querySelectorAll('.lp-hero button')].find((b) => b.textContent === 'Request a Demo')!.getBoundingClientRect();
+      return { productTop: product.top, productBottom: product.bottom, productWidth: product.width, demoBottom: demo.bottom, logoHeight: logo.height, vh: innerHeight };
+    });
+    expect(fit.productBottom, 'the laptop and phone end inside the window').toBeLessThanOrEqual(fit.vh);
+    expect(fit.productTop, 'the product starts below the actions').toBeGreaterThan(fit.demoBottom);
+    expect(fit.productWidth, 'and is still a large visual').toBeGreaterThan(560);
+    expect(fit.logoHeight, 'logo size in the nav').toBeGreaterThanOrEqual(40);
+  });
+}
+
 const WORKSPACE_URL = /\/[0-9a-f-]{36}\//;
 
 test('a signed-in Member still goes from "/" straight into their workspace, also after a refresh', async ({ page }) => {

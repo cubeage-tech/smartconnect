@@ -4,6 +4,9 @@ import { ChannelScopedRequest } from '../../middleware/channelAccess.middleware'
 import { broadcastReactionUpdate } from '../../sockets/registry';
 import * as messagesService from './messages.service';
 
+/** Longest message search term used (longer input is cut): an ILIKE '%term%' scan stays bounded. */
+export const MAX_SEARCH_TERM = 100;
+
 const REACTION_EMOJI = /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|\p{Emoji_Modifier}|\p{Emoji_Presentation})+$/u;
 const EMOJI_SIGNAL = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3]/u;
 export const isReactionEmoji = (value: string) => value.length <= 32 && REACTION_EMOJI.test(value) && EMOJI_SIGNAL.test(value);
@@ -36,7 +39,8 @@ export const searchChannelMessagesHandler = async (req: ChannelScopedRequest, re
   try {
     const { q } = req.query;
     if (!q || typeof q !== 'string') return res.json([]);
-    const messages = await messagesService.searchChannelMessages(req.params.id, q, req.channelAccess);
+    // A substring search scans messages: a bounded term keeps one request bounded.
+    const messages = await messagesService.searchChannelMessages(req.params.id, q.slice(0, MAX_SEARCH_TERM), req.channelAccess);
     res.json(messages);
   } catch (err) { next(err); }
 };

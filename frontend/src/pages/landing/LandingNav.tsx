@@ -73,7 +73,7 @@ export const LandingNav = ({ onRequestDemo }: { onRequestDemo: () => void }) => 
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         >
-          <Logo height={32} />
+          <Logo height={44} />
         </Link>
 
         <nav className="lp-nav__links" aria-label="Main">

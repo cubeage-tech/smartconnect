@@ -42,6 +42,12 @@ export type AuditAction =
   | 'CREATE_INVITATION'
   | 'REVOKE_INVITATION'
   | 'DECLINE_INVITATION'
+  // Identity claims (temporary unverified sign-up — docs/SECURITY_TEMPORARY_UNVERIFIED_SIGNUP.md):
+  // how an account's e-mail address was claimed, and how an invitation was
+  // accepted. Details never contain the address itself.
+  | 'SIGNUP_UNVERIFIED_EMAIL'
+  | 'SIGNUP_VERIFIED_EMAIL'
+  | 'ACCEPT_INVITATION'
   | 'REVOKE_INVITE_LINKS'
   | 'APPROVE_JOIN_REQUEST'
   | 'REJECT_JOIN_REQUEST'

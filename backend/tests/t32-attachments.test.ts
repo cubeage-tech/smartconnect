@@ -44,7 +44,7 @@ vi.mock('cloudinary', async (importOriginal) => {
 });
 
 import { app } from '../app';
-import { parseLegacyUploadUrl, signedAttachmentUrl, sweepOrphanAttachments, ORPHAN_GRACE_MS } from '../lib/attachments';
+import { destroyFilesOfDeletedMessages, parseLegacyUploadUrl, signedAttachmentUrl, sweepOrphanAttachments, ORPHAN_GRACE_MS } from '../lib/attachments';
 import { prisma } from '../lib/prisma';
 import { addToWorkspace, createDM, createWorkspace, TestUser, trustedUploadUrl } from './collab-helpers';
 import { authHeader, createAndLoginUser } from './helpers';
@@ -237,6 +237,26 @@ describe('T.32 — attachment helpers', () => {
     expect(u.searchParams.get('attachment')).toBe('true');
     expect(u.searchParams.get('expires_at')).toBe(String(now / 1000 + 600));
     expect(expiresAt).toBe(new Date(now + 600_000).toISOString());
+  });
+
+  it('deleting a message with a variant of someone else’s legacy file URL does not destroy their file', async () => {
+    const owner = await createAndLoginUser();
+    const other = await createAndLoginUser();
+    const { workspaceId, generalChannelId } = await createWorkspace(owner);
+    await addToWorkspace(other, workspaceId, [generalChannelId]);
+    const cloud = process.env.CLOUDINARY_CLOUD_NAME;
+    const name = `report-${Date.now()}.png`;
+    // The owner's pre-T.32 public image, and the same file named another way (no version segment).
+    await prisma.message.create({ data: { channelId: generalChannelId, workspaceId, senderId: owner.user.id, content: 'mine', fileUrl: `https://res.cloudinary.com/${cloud}/image/upload/v17/workspace-uploads/${name}` } });
+    const variant = await prisma.message.create({ data: { channelId: generalChannelId, workspaceId, senderId: other.user.id, content: 'variant', fileUrl: `https://res.cloudinary.com/${cloud}/image/upload/workspace-uploads/${name}` } });
+    await prisma.message.delete({ where: { id: variant.id } });
+    await destroyFilesOfDeletedMessages([variant]);
+    expect(storage.destroyed.map((d) => d.publicId)).not.toContain(`workspace-uploads/${name.replace(/\.png$/, '')}`);
+
+    // Once nothing refers to it any more, it is cleaned up as before.
+    await prisma.message.deleteMany({ where: { channelId: generalChannelId, content: 'mine' } });
+    await destroyFilesOfDeletedMessages([{ id: 'gone', fileUrl: `https://res.cloudinary.com/${cloud}/image/upload/v17/workspace-uploads/${name}` }]);
+    expect(storage.destroyed.map((d) => d.publicId)).toContain(`workspace-uploads/${name.replace(/\.png$/, '')}`);
   });
 
   it('parses legacy public upload URLs exactly', () => {

@@ -145,7 +145,12 @@ const callContract = (name: string, make: () => CallStore, enabled: boolean) =>
       expect(again.ok && again.others.map((p) => p.socketId)).toEqual(['a']);
       expect(await store.channelsOf('b')).toEqual(['ch']);
       await store.setMedia('ch', 'b', { audio: false, video: true });
-      expect((await store.get('ch', 'b'))?.media).toEqual({ audio: false, video: true });
+      expect((await store.get('ch', 'b'))?.media).toEqual({ audio: false, video: true, screen: false, screenAudio: false });
+      // Presenting, with the screen's sound; and no screen sound without a screen.
+      await store.setMedia('ch', 'b', { audio: true, video: true, screen: true, screenAudio: true });
+      expect((await store.get('ch', 'b'))?.media).toEqual({ audio: true, video: true, screen: true, screenAudio: true });
+      await store.setMedia('ch', 'b', { audio: true, video: true, screen: false, screenAudio: true });
+      expect((await store.get('ch', 'b'))?.media).toEqual({ audio: true, video: true, screen: false, screenAudio: false });
       expect(await store.leave('ch', 'b')).toBe(true);
       expect(await store.leave('ch', 'b')).toBe(false);
       expect(await store.get('ch', 'b')).toBeNull();

@@ -46,6 +46,8 @@ const isUniqueViolation = (err: unknown) =>
  * immediately in the normal flows — sockets/revocation.ts).
  */
 const EVICT_EVERY_MS = 30_000;
+/** A message's live fan-out that failed (a DB blip) is tried again once after this long. */
+export const FANOUT_RETRY_MS = 1_000;
 const lastEviction = new Map<string, number>();
 
 const evictStaleSubscriptions = async (io: Server, channelId: string, allowed: Set<string>) => {
@@ -302,12 +304,28 @@ export const registerMessageHandlers = (io: Server, socket: AuthenticatedSocket)
         throw err;
       }
 
-      await emitToVerifiedMembers(io, input.channelId, channel.workspaceId, 'message:received', msg);
+      // The message is stored: from here on the sender is told it was sent,
+      // whatever happens to the live fan-out. (A fan-out failure used to answer
+      // "please retry" — and the retry, a duplicate of the stored message,
+      // broadcast nothing, so the others never got it live.) The fan-out's
+      // lookups fail before anything is emitted, so it is retried once;
+      // everyone also gets the message from their next fetch or backfill.
+      const fanOut = () => emitToVerifiedMembers(io, input.channelId, channel.workspaceId, 'message:received', msg);
+      await fanOut().catch((err) => {
+        console.error('message:send fan-out failed, retrying once:', err instanceof Error ? err.message : err);
+        setTimeout(() => {
+          fanOut().catch((retryErr) => console.error('message:send fan-out retry failed:', retryErr instanceof Error ? retryErr.message : retryErr));
+        }, FANOUT_RETRY_MS).unref?.();
+      });
 
       if (msg.parentId) {
         io.to(threadRoom(msg.parentId)).emit('thread:message_received', msg);
-        const replyCount = await prisma.message.count({ where: { parentId: msg.parentId } });
-        io.to(input.channelId).emit('thread:reply_count_updated', { parentId: msg.parentId, replyCount });
+        try {
+          const replyCount = await prisma.message.count({ where: { parentId: msg.parentId } });
+          io.to(input.channelId).emit('thread:reply_count_updated', { parentId: msg.parentId, replyCount });
+        } catch (err) {
+          console.error('thread reply count failed:', err instanceof Error ? err.message : err);
+        }
       }
 
       ack({ ok: true, message: msg });

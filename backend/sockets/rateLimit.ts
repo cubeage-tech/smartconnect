@@ -60,7 +60,7 @@ const sweep = (now: number) => {
 
 /** True when this event is within budget (and counts it). */
 export const takeSocketEventBudget = (userId: string, event: string, now = Date.now()): boolean => {
-  const { limit, windowMs } = SOCKET_EVENT_LIMITS[event] ?? DEFAULT_LIMIT;
+  const { limit, windowMs } = (Object.hasOwn(SOCKET_EVENT_LIMITS, event) && SOCKET_EVENT_LIMITS[event]) || DEFAULT_LIMIT;
   sweep(now);
   const key = `${userId}\u0000${event}`;
   const entry = windows.get(key);
@@ -83,16 +83,28 @@ const REDIS_WINDOW_SCRIPT = "local c = redis.call('INCR', KEYS[1]) if c == 1 the
 export const takeSocketEventBudgetShared = async (userId: string, event: string): Promise<boolean> => {
   const client = getRedis();
   if (!client) return takeSocketEventBudget(userId, event);
-  const { limit, windowMs } = SOCKET_EVENT_LIMITS[event] ?? DEFAULT_LIMIT;
+  const { limit, windowMs } = (Object.hasOwn(SOCKET_EVENT_LIMITS, event) && SOCKET_EVENT_LIMITS[event]) || DEFAULT_LIMIT;
   const count = (await client.eval(REDIS_WINDOW_SCRIPT, 1, `rl:sock:${event}:${userId}`, String(windowMs))) as number;
   return count <= limit;
 };
+
+/** Longest event name the app uses is far shorter; anything longer is not one of ours. */
+const MAX_EVENT_NAME = 64;
+
+/**
+ * Whether this connection handles `event` at all. Packets for events with no
+ * handler do nothing; counting them would give every invented event name its
+ * own budget and its own rate-limit key (unbounded in Redis).
+ */
+export const isHandledEvent = (socket: Pick<AuthenticatedSocket, 'listeners'>, event: string) =>
+  event.length > 0 && event.length <= MAX_EVENT_NAME && socket.listeners(event).length > 0;
 
 /** Installs the per-event limiter on one connection (before its handlers run). */
 export const installSocketRateLimit = (socket: AuthenticatedSocket) => {
   socket.use((packet, next) => {
     if (process.env.NODE_ENV === 'test') return next();
     const event = typeof packet[0] === 'string' ? packet[0] : '';
+    if (!isHandledEvent(socket, event)) return; // dropped: no handler would run, and no budget is spent
     const refuse = () => {
       const ack = packet[packet.length - 1];
       if (typeof ack === 'function') ack({ ok: false, error: 'rate_limited', message: 'You are doing that too often. Please wait a moment.' });

@@ -1,4 +1,5 @@
 import { Response, NextFunction } from 'express';
+import { MAX_SEARCH_TERM } from '../messages/messages.controller';
 import { AuthenticatedRequest } from '../../middleware/auth.middleware';
 import * as adminService from './admin.service';
 import * as messagesService from '../messages/messages.service';
@@ -52,7 +53,8 @@ export const searchMessagesHandler = async (req: AuthenticatedRequest, res: Resp
   try {
     const { q } = req.query;
     if (!q || typeof q !== 'string') return res.json([]);
-    const messages = await messagesService.searchMessagesGlobal(q);
+    // Scans every non-DM message on the platform: keep one request bounded.
+    const messages = await messagesService.searchMessagesGlobal(q.slice(0, MAX_SEARCH_TERM));
     res.json(messages);
   } catch (err) { next(err); }
 };

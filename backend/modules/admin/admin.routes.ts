@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireAdmin } from '../../middleware/admin.middleware';
+import { userRateLimit } from '../../middleware/userRateLimit.middleware';
 import {
   adminStatsHandler,
   analyticsHandler,
@@ -24,6 +25,7 @@ import userProvisioningRoutes from './userProvisioning.routes';
 // panel access now goes through the standard /api/auth/login, whose JWT
 // carries the user's real `role`. Every route below is admin-only.
 const router = Router();
+const adminSearchLimiter = userRateLimit(30, 60_000, 'Too many searches. Please slow down.');
 
 router.use(authenticate, requireAdmin);
 
@@ -36,7 +38,8 @@ router.get('/analytics', analyticsHandler);
 router.get('/audit-logs', auditLogsHandler);
 router.get('/export/users', exportUsersHandler);
 router.get('/export/channels', exportChannelsHandler);
-router.get('/messages/search', searchMessagesHandler);
+// Scans every non-DM message on the platform: rate-limited per admin like the members' search.
+router.get('/messages/search', adminSearchLimiter, searchMessagesHandler);
 router.delete('/messages/:id', deleteMessageHandler);
 router.get('/files', listFilesHandler);
 router.delete('/files/:publicId', deleteFileHandler);

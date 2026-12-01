@@ -247,8 +247,19 @@ const createMemberAccount = async (
 
 type CreatedAccount = Awaited<ReturnType<typeof createMemberAccount>>;
 
-const signupResponse = async ({ user, lastActiveWorkspaceId, invitation }: CreatedAccount, meta: SessionMeta) => {
+const signupResponse = async ({ user, lastActiveWorkspaceId, invitation }: CreatedAccount, meta: SessionMeta, emailVerified: boolean) => {
   await joinInvitedOrganization(invitation, user.id);
+  // Identity claim, for the audit trail (no address in the details): the direct
+  // path never proves the person owns the address (SECURITY EXCEPTION, see
+  // docs/SECURITY_TEMPORARY_UNVERIFIED_SIGNUP.md); the code path does.
+  await logAuditEvent(
+    user.id,
+    emailVerified ? 'SIGNUP_VERIFIED_EMAIL' : 'SIGNUP_UNVERIFIED_EMAIL',
+    'USER',
+    user.id,
+    (emailVerified ? 'Signed up with an e-mailed code: e-mail address verified.' : 'Signed up directly: e-mail address NOT verified (temporary policy).') +
+      (invitation ? ' Joined a workspace through its invitation link.' : '')
+  );
   const token = await issueSession({ id: user.id, username: user.username, role: user.role }, meta);
   return {
     token,
@@ -261,6 +272,10 @@ const isUsernameClash = (err: unknown) =>
   err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002' && JSON.stringify(err.meta?.target ?? '').includes('username');
 
 /**
+ * ⚠️ TODO(SECURITY EXCEPTION — temporary unverified sign-up, acknowledged P1):
+ * the address is NOT verified here (docs/SECURITY_TEMPORARY_UNVERIFIED_SIGNUP.md).
+ * Never grant anything on the strength of this account's e-mail alone.
+ *
  * POST /api/auth/signup — direct, single-step public sign-up: creates the
  * account, joins SmartConnect Collab and signs the person in. Email
  * verification is not required on this path (unchanged: it was added as the
@@ -303,7 +318,7 @@ export const signup = async (body: SignupBody, meta: SessionMeta = {}) => {
     }
   };
 
-  return signupResponse(await create(), meta);
+  return signupResponse(await create(), meta, false);
 };
 
 /**
@@ -328,16 +343,22 @@ export const requestSignupOtp = async (rawUsername: unknown, rawEmail: unknown, 
   const otpHash = hashOtp(code);
   const expiresAt = new Date(Date.now() + OTP_TTL_MS);
 
-  // sendOtpEmail throws if it can't actually deliver the code — better to
-  // fail the request outright than store a pending signup the user has no
-  // way to complete.
-  await sendOtpEmail(email, code);
-
+  // Saved first, then sent: a code is only ever e-mailed once it can be
+  // verified (before, a failed save after a successful send left the person
+  // with a code that could never work). sendOtpEmail throws if it can't
+  // deliver — then the pending sign-up is removed again, so no code that
+  // nobody received stays valid.
   await prisma.oTPVerification.upsert({
     where: { email },
     update: { username: chosen, password: hashedPassword, otpHash, attempts: 0, expiresAt },
     create: { email, username: chosen, password: hashedPassword, otpHash, expiresAt },
   });
+  try {
+    await sendOtpEmail(email, code);
+  } catch (err) {
+    await prisma.oTPVerification.deleteMany({ where: { email, otpHash } }).catch(() => undefined);
+    throw err;
+  }
 
   return { message: 'Verification code sent to your email.', expiresAt };
 };
@@ -369,13 +390,29 @@ export const verifySignupOtp = async (email: unknown, code: unknown, meta: Sessi
     throw new HttpError(429, 'Too many incorrect attempts. Request a new code.');
   }
 
+  // Spend one attempt per check, claimed atomically BEFORE the code is
+  // compared: concurrent guesses then can't all be judged against the same
+  // stale count (which let a burst of parallel requests try far more than
+  // MAX_OTP_ATTEMPTS codes). The row lock makes the `lt` check and the
+  // increment one step; a request that finds no attempt left gets nothing.
+  let attemptsNow: number;
+  try {
+    ({ attempts: attemptsNow } = await prisma.oTPVerification.update({
+      where: { email, attempts: { lt: MAX_OTP_ATTEMPTS } },
+      data: { attempts: { increment: 1 } },
+      select: { attempts: true },
+    }));
+  } catch (err) {
+    if ((err as { code?: string })?.code !== 'P2025') throw err;
+    await prisma.oTPVerification.delete({ where: { email } }).catch(() => {});
+    throw new HttpError(429, 'Too many incorrect attempts. Request a new code.');
+  }
+
   if (!verifyOtpCode(code, pending.otpHash)) {
-    const attemptsNow = pending.attempts + 1;
     if (attemptsNow >= MAX_OTP_ATTEMPTS) {
-      await prisma.oTPVerification.delete({ where: { email } });
+      await prisma.oTPVerification.delete({ where: { email } }).catch(() => {});
       throw new HttpError(429, 'Too many incorrect attempts. Request a new code.');
     }
-    await prisma.oTPVerification.update({ where: { email }, data: { attempts: { increment: 1 } } });
     throw new HttpError(400, `Incorrect code. ${MAX_OTP_ATTEMPTS - attemptsNow} attempt(s) remaining.`);
   }
 
@@ -402,7 +439,7 @@ export const verifySignupOtp = async (email: unknown, code: unknown, meta: Sessi
     return account;
   }).catch(rethrowAsDuplicateAccount('A user with this email or username already exists.'));
 
-  return signupResponse(created, meta);
+  return signupResponse(created, meta, true);
 };
 
 export const login = async (email: unknown, password: unknown, meta: SessionMeta = {}) => {

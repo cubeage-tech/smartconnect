@@ -108,29 +108,45 @@ describe('T.32 — call joins and media state', () => {
     const seenByBob = nextEvent<{ socketId: string; audio: boolean; video: boolean }>(b.socket, 'webrtc:media-state');
     const seenByCarol = collect(c.socket, 'webrtc:media-state', 600);
     a.socket.emit('webrtc:media-state', { channelId, audio: false, video: true });
-    expect(await seenByBob).toEqual({ channelId, socketId: a.socket.id, audio: false, video: true });
+    expect(await seenByBob).toEqual({ channelId, socketId: a.socket.id, audio: false, video: true, screen: false, screenAudio: false });
     expect(await seenByCarol).toEqual([]);
+
+    // Presenting a screen is relayed too, so the others can put it on the main stage.
+    const presenting = nextEvent<{ screen: boolean }>(b.socket, 'webrtc:media-state');
+    a.socket.emit('webrtc:media-state', { channelId, audio: true, video: true, screen: true });
+    expect(await presenting).toEqual({ channelId, socketId: a.socket.id, audio: true, video: true, screen: true, screenAudio: false });
+
+    // …and whether the screen's sound is shared with it (never without a screen).
+    const withSound = nextEvent<{ screenAudio: boolean }>(b.socket, 'webrtc:media-state');
+    a.socket.emit('webrtc:media-state', { channelId, audio: false, video: true, screen: true, screenAudio: true });
+    expect(await withSound).toEqual({ channelId, socketId: a.socket.id, audio: false, video: true, screen: true, screenAudio: true });
+    const soundWithoutScreen = nextEvent<{ screenAudio: boolean }>(b.socket, 'webrtc:media-state');
+    a.socket.emit('webrtc:media-state', { channelId, audio: true, video: true, screen: false, screenAudio: true });
+    expect(await soundWithoutScreen).toEqual({ channelId, socketId: a.socket.id, audio: true, video: true, screen: false, screenAudio: false });
 
     // Not in the call → nothing relayed; malformed → ignored.
     const bobSees = collect(b.socket, 'webrtc:media-state', 600);
     c.socket.emit('webrtc:media-state', { channelId, audio: true, video: true });
     a.socket.emit('webrtc:media-state', { channelId, audio: 'yes', video: true });
     a.socket.emit('webrtc:media-state', { channelId: 'not-a-uuid', audio: true, video: true });
+    a.socket.emit('webrtc:media-state', { channelId, audio: true, video: true, screen: 'yes' });
+    a.socket.emit('webrtc:media-state', { channelId, audio: true, video: true, screen: true, screenAudio: 1 });
     expect(await bobSees).toEqual([]);
   });
 
-  it('a late joiner learns the current mic/camera state of those already in the call', async () => {
+  it('a late joiner learns the current mic/camera/screen-share state of those already in the call', async () => {
     const { alice, bob, channelId } = await setup();
     const a = await harness.connect(alice);
     const joined = nextEvent(a.socket, 'webrtc:existing-participants');
     a.socket.emit('webrtc:join', { channelId });
     await joined;
-    a.socket.emit('webrtc:media-state', { channelId, audio: false, video: false });
+    a.socket.emit('webrtc:media-state', { channelId, audio: false, video: false, screen: true, screenAudio: true });
     await new Promise((r) => setTimeout(r, 100));
 
     const b = await harness.connect(bob);
-    const list = nextEvent<{ participants: { socketId: string; media: { audio: boolean; video: boolean } }[] }>(b.socket, 'webrtc:existing-participants');
+    const list = nextEvent<{ participants: { socketId: string; media: { audio: boolean; video: boolean; screen: boolean; screenAudio: boolean } }[] }>(b.socket, 'webrtc:existing-participants');
     b.socket.emit('webrtc:join', { channelId });
-    expect((await list).participants).toEqual([expect.objectContaining({ socketId: a.socket.id, media: { audio: false, video: false } })]);
+    // Including a screen being presented (with its sound), so someone joining mid-share sees it on the main stage at once.
+    expect((await list).participants).toEqual([expect.objectContaining({ socketId: a.socket.id, media: { audio: false, video: false, screen: true, screenAudio: true } })]);
   });
 });

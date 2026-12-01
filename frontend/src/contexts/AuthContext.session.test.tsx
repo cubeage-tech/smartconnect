@@ -19,6 +19,7 @@ const axiosMock = vi.hoisted(() => {
 });
 vi.mock('axios', () => ({ default: axiosMock }));
 
+import { getPerson, setPeople } from '../lib/people';
 import { AuthProvider, useAuth } from './AuthContext';
 
 const Probe = () => {
@@ -81,5 +82,17 @@ describe('AuthContext session handling (T.32)', () => {
     expect(axiosMock.post).toHaveBeenCalledWith('/api/auth/logout', null, { headers: { Authorization: 'Bearer tok-1' } });
     await waitFor(() => expect(screen.getByTestId('state').textContent).toBe('signed-out'));
     expect(localStorage.getItem('token')).toBeNull();
+  });
+
+  it('signing out forgets the previous account’s people directory (nothing shown to the next sign-in in this tab)', async () => {
+    axiosMock.get.mockResolvedValueOnce({ data: { id: 'u1', username: 'nadia', email: 'n@x.io', role: 'USER' } });
+    axiosMock.post.mockResolvedValueOnce({ data: {} });
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await waitFor(() => expect(screen.getByTestId('state').textContent).toBe('user:nadia'));
+    setPeople([{ id: 'colleague', username: 'priya', displayName: 'Priya S' } as Parameters<typeof setPeople>[0][number]]);
+    expect(getPerson('colleague')).toBeTruthy();
+    act(() => screen.getByText('logout').click());
+    await waitFor(() => expect(screen.getByTestId('state').textContent).toBe('signed-out'));
+    expect(getPerson('colleague')).toBeUndefined();
   });
 });

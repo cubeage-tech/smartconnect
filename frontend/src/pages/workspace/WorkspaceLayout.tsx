@@ -397,8 +397,13 @@ export const WorkspaceLayout = () => {
 
   const fetchReadState = useCallback(() => {
     if (!token || !workspaceId) return;
+    const forWorkspace = workspaceId;
     axios.get<{ channels: ReadState[] }>(`/api/workspaces/${workspaceId}/unread`)
-      .then(res => setReadState(toReadStateMap(res.data.channels)))
+      // A slow answer for the workspace the person just left must not overwrite this one's badges.
+      .then(res => {
+        if (currentWorkspaceRef.current !== forWorkspace) return;
+        setReadState(toReadStateMap(res.data.channels));
+      })
       .catch(err => console.error('fetchReadState error:', err));
   }, [token, workspaceId]);
 
@@ -657,6 +662,8 @@ export const WorkspaceLayout = () => {
     socket.on('read:updated', handleReadUpdated);
     socket.on('conversation:updated', handleConversationUpdated);
     socket.on('conversation:removed', handleConversationRemoved);
+    // A public channel made private: people who could see it but aren't members lose it.
+    socket.on('channel:removed', handleConversationRemoved);
     socket.on('workspace:removed', handleWorkspaceRemoved);
     socket.on('channel:updated', handleChannelUpdated);
 
@@ -672,6 +679,7 @@ export const WorkspaceLayout = () => {
       socket.off('read:updated', handleReadUpdated);
       socket.off('conversation:updated', handleConversationUpdated);
       socket.off('conversation:removed', handleConversationRemoved);
+      socket.off('channel:removed', handleConversationRemoved);
       socket.off('workspace:removed', handleWorkspaceRemoved);
       socket.off('channel:updated', handleChannelUpdated);
     };

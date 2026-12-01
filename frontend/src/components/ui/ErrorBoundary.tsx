@@ -10,7 +10,23 @@ import { Button } from './Button';
  * list, a panel) so one bad item cannot take the rest of the screen down.
  * No error details are shown to users; they go to the console.
  */
-const ErrorPanel = ({ title, body, onRetry, fullPage }: { title: string; body: string; onRetry: () => void; fullPage?: boolean }) => (
+/** A lazily loaded screen whose code file is gone — the app was redeployed since this tab loaded. */
+export const isChunkLoadError = (error: unknown) =>
+  error instanceof Error && /dynamically imported module|Loading chunk|Importing a module script failed|error loading dynamically imported/i.test(error.message);
+
+const ErrorPanel = ({
+  title,
+  body,
+  onRetry,
+  fullPage,
+  retryLabel = 'Try again',
+}: {
+  title: string;
+  body: string;
+  onRetry: () => void;
+  fullPage?: boolean;
+  retryLabel?: string;
+}) => (
   <div role="alert" className={`flex items-center justify-center bg-surface-secondary px-4 ${fullPage ? 'min-h-screen' : 'h-full min-h-[240px]'}`}>
     <div className="w-full max-w-sm rounded-xl border border-line bg-surface p-6 text-center shadow-sm">
       <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-danger-soft text-danger">
@@ -25,7 +41,7 @@ const ErrorPanel = ({ title, body, onRetry, fullPage }: { title: string; body: s
           </Button>
         )}
         <Button size="sm" icon={<RefreshCw size={14} aria-hidden="true" />} onClick={onRetry}>
-          Try again
+          {retryLabel}
         </Button>
       </div>
     </div>
@@ -38,7 +54,7 @@ export const RouteErrorScreen = () => {
     return <ErrorPanel fullPage title="Page not found" body="This page does not exist or has moved." onRetry={() => window.location.assign('/')} />;
   }
   // A failed lazy chunk after a new deployment: reloading fetches the new build.
-  const chunkFailed = error instanceof Error && /dynamically imported module|Loading chunk|Importing a module script failed/i.test(error.message);
+  const chunkFailed = isChunkLoadError(error);
   if (!chunkFailed) console.error('Unhandled route error:', error);
   return (
     <ErrorPanel
@@ -46,6 +62,7 @@ export const RouteErrorScreen = () => {
       title={chunkFailed ? 'SmartConnect was updated' : 'Something went wrong'}
       body={chunkFailed ? 'Reload to get the latest version.' : 'This screen hit an unexpected problem. Your data is safe.'}
       onRetry={() => window.location.reload()}
+      retryLabel={chunkFailed ? 'Reload' : 'Try again'}
     />
   );
 };
@@ -58,11 +75,11 @@ interface BoundaryProps {
   resetKey?: unknown;
 }
 
-export class ErrorBoundary extends Component<BoundaryProps, { failed: boolean }> {
-  state = { failed: false };
+export class ErrorBoundary extends Component<BoundaryProps, { failed: boolean; chunkFailed: boolean }> {
+  state = { failed: false, chunkFailed: false };
 
-  static getDerivedStateFromError() {
-    return { failed: true };
+  static getDerivedStateFromError(error: unknown) {
+    return { failed: true, chunkFailed: isChunkLoadError(error) };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -70,11 +87,18 @@ export class ErrorBoundary extends Component<BoundaryProps, { failed: boolean }>
   }
 
   componentDidUpdate(prev: BoundaryProps) {
-    if (this.state.failed && prev.resetKey !== this.props.resetKey) this.setState({ failed: false });
+    if (this.state.failed && prev.resetKey !== this.props.resetKey) this.setState({ failed: false, chunkFailed: false });
   }
 
   render() {
     if (!this.state.failed) return this.props.children;
+    // A screen whose code is gone after a redeploy: re-rendering would fail the
+    // same way forever (React.lazy keeps the failed import) — reload instead.
+    if (this.state.chunkFailed) {
+      return (
+        <ErrorPanel title="SmartConnect was updated" body="Reload to get the latest version." onRetry={() => window.location.reload()} retryLabel="Reload" />
+      );
+    }
     return (
       <ErrorPanel
         title={`Couldn’t show ${this.props.region ?? 'this section'}`}

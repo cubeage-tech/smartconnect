@@ -30,6 +30,14 @@ const changePasswordLimiter = userRateLimit(CHANGE_PASSWORD_LIMIT, 15 * 60 * 100
 
 const router = Router();
 
+// ⚠️ TODO(SECURITY EXCEPTION — temporary unverified sign-up, acknowledged P1):
+// POST /signup creates a signed-in account for ANY e-mail address without
+// proving the person owns it. Approved by the product owner as a temporary
+// exception (Option C, 2026-12-01) while e-mail delivery is unreliable.
+// Until it is removed, an e-mail address on an account is a CLAIM, not an
+// identity. Risk, safeguards in place and the condition for removing this
+// exception: docs/SECURITY_TEMPORARY_UNVERIFIED_SIGNUP.md.
+//
 // /signup is a direct, unverified-email path — reintroduced deliberately (see
 // auth.service.ts's signup) as a stopgap while production email delivery
 // isn't reachable. AuthForm.tsx calls this one right now. /signup-request +

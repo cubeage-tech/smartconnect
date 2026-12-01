@@ -111,7 +111,7 @@ describe('CallOverlay reliability (T.32)', () => {
     await deliver(socket, 'webrtc:existing-participants', { participants: [] });
     expect(screen.getAllByText('Waiting for others to join…').length).toBeGreaterThan(0);
     // Its own microphone/camera state is announced to the call.
-    expect(socket.emitted('webrtc:media-state')).toContainEqual({ channelId: CHANNEL, audio: true, video: false });
+    expect(socket.emitted('webrtc:media-state')).toContainEqual({ channelId: CHANNEL, audio: true, video: false, screen: false, screenAudio: false });
   });
 
   it('shows "Reconnecting" when the socket drops and rejoins the call when it is back', async () => {
@@ -166,7 +166,7 @@ describe('CallOverlay reliability (T.32)', () => {
     expect(getUserMedia).toHaveBeenNthCalledWith(2, { video: false, audio: true });
     expect(await screen.findByText(/joined with audio only/)).toBeInTheDocument();
     await deliver(socket, 'webrtc:existing-participants', { participants: [] });
-    expect(socket.emitted('webrtc:media-state')).toContainEqual({ channelId: CHANNEL, audio: true, video: false });
+    expect(socket.emitted('webrtc:media-state')).toContainEqual({ channelId: CHANNEL, audio: true, video: false, screen: false, screenAudio: false });
   });
 
   it('a server refusal (e.g. the call is full) is shown and nothing pretends to connect', async () => {

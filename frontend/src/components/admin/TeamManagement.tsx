@@ -1,4 +1,5 @@
 import { KeyRound, RotateCcw, ShieldCheck, UserCheck, UserPlus, Users, UserX, XCircle } from 'lucide-react';
+import { UNVERIFIED_EMAIL_CAUTION } from '../workspaceAdmin/InvitationLinkNotice';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { errorMessage, teamManagementApi, toApiError } from '../../lib/api';
 import { activationEmailNote } from '../../lib/api/teamManagement';
@@ -124,6 +125,8 @@ const AddTeamLeadModal = ({
                   <span className="font-semibold">{existingName}</span> already has an account. You can make it a Team Lead instead — they keep their password,
                   workspaces and sign-in, and can create workspaces straight away. No e-mail is sent.
                 </p>
+                {/* SECURITY EXCEPTION — temporary unverified sign-up (docs/SECURITY_TEMPORARY_UNVERIFIED_SIGNUP.md). */}
+                <p className="mt-2 text-fg-muted">{UNVERIFIED_EMAIL_CAUTION}</p>
                 <div className="mt-3">
                   <Button size="sm" icon={<UserCheck size={14} aria-hidden="true" />} loading={promoting} onClick={() => void promote()}>
                     Make {existingName} a Team Lead

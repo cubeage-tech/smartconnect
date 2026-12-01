@@ -12,13 +12,23 @@ import { getRedis } from '../lib/redis';
  * Every check-and-set is a single Lua script (atomic on one Redis node).
  *
  * Only signalling metadata is stored (socket ids, user ids, display names,
- * mic/camera flags) — never media or message content.
+ * mic/camera/screen-share/screen-sound flags) — never media or message content.
  */
+/** What a participant sends: microphone, camera, and whether they are presenting their screen. */
+export interface CallMedia {
+  audio: boolean;
+  video: boolean;
+  /** Presenting a screen, window or tab (absent from clients that predate it = false). */
+  screen?: boolean;
+  /** The presented screen's sound (a tab's or the system's) is shared too. Only with `screen`. */
+  screenAudio?: boolean;
+}
+
 export interface CallParticipant {
   socketId: string;
   userId: string;
   username: string;
-  media: { audio: boolean; video: boolean };
+  media: CallMedia;
   joinedAt: number;
 }
 
@@ -39,7 +49,7 @@ export interface CallStore {
   /** true when the socket was a participant. */
   leave(channelId: string, socketId: string): Promise<boolean>;
   channelsOf(socketId: string): Promise<string[]>;
-  setMedia(channelId: string, socketId: string, media: { audio: boolean; video: boolean }): Promise<void>;
+  setMedia(channelId: string, socketId: string, media: CallMedia): Promise<void>;
   /** Removes participants older than `graceMs` whose socket is not in `liveSocketIds`. */
   prune(channelId: string, liveSocketIds: Set<string>, graceMs: number): Promise<string[]>;
   /** Sets the ring unless another caller's ring is active; returns the ring in force. */
@@ -87,9 +97,10 @@ export class MemoryCallStore implements CallStore {
       .map(([channelId]) => channelId);
   }
 
-  async setMedia(channelId: string, socketId: string, media: { audio: boolean; video: boolean }) {
+  async setMedia(channelId: string, socketId: string, media: CallMedia) {
     const p = this.rooms.get(channelId)?.get(socketId);
-    if (p) p.media = media;
+    // The same shape the Redis store saves (every flag present).
+    if (p) p.media = { audio: media.audio, video: media.video, screen: media.screen === true, screenAudio: media.screen === true && media.screenAudio === true };
   }
 
   async prune(channelId: string, liveSocketIds: Set<string>, graceMs: number) {
@@ -159,7 +170,7 @@ const SET_MEDIA = `
 local cur = redis.call('HGET', 'call:p:' .. ARGV[1], ARGV[2])
 if not cur then return 0 end
 local p = cjson.decode(cur)
-p.media = { audio = ARGV[3] == '1', video = ARGV[4] == '1' }
+p.media = { audio = ARGV[3] == '1', video = ARGV[4] == '1', screen = ARGV[5] == '1', screenAudio = ARGV[5] == '1' and ARGV[6] == '1' }
 redis.call('HSET', 'call:p:' .. ARGV[1], ARGV[2], cjson.encode(p))
 return 1`;
 
@@ -230,8 +241,8 @@ export class RedisCallStore implements CallStore {
     return this.redis.smembers(`call:s:${socketId}`);
   }
 
-  async setMedia(channelId: string, socketId: string, media: { audio: boolean; video: boolean }) {
-    await this.redis.eval(SET_MEDIA, 0, channelId, socketId, media.audio ? '1' : '0', media.video ? '1' : '0');
+  async setMedia(channelId: string, socketId: string, media: CallMedia) {
+    await this.redis.eval(SET_MEDIA, 0, channelId, socketId, media.audio ? '1' : '0', media.video ? '1' : '0', media.screen ? '1' : '0', media.screenAudio ? '1' : '0');
   }
 
   async prune(channelId: string, liveSocketIds: Set<string>, graceMs: number) {

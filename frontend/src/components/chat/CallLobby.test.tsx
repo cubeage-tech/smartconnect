@@ -65,6 +65,20 @@ describe('CallLobby (T.33)', () => {
     expect(onJoin).toHaveBeenCalledWith(expect.objectContaining({ audio: true, video: false }));
   });
 
+  it('lets someone with a blocked microphone join to see and hear the others', async () => {
+    getUserMedia.mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
+    vi.stubGlobal('RTCPeerConnection', class {});
+    try {
+      const { onJoin } = renderLobby();
+      expect(await screen.findByRole('alert')).toHaveTextContent(/blocked/i);
+      expect(screen.getByText(/You can still join to see and hear everyone/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Join without microphone' }));
+      expect(onJoin).toHaveBeenCalledWith({ audio: false, video: false });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('explains a blocked microphone, offers to retry, and cancel releases everything', async () => {
     getUserMedia.mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
     const { onCancel } = renderLobby('audio');

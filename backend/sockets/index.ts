@@ -97,9 +97,15 @@ export const createSocketServer = (httpServer: HttpServer) => {
 
     // Subscribe to every authorized channel room — on first connect and on
     // every reconnect — then tell the client it is safe to backfill.
+    // If that fails (a database blip) the socket would sit in no channel
+    // room and the client would never backfill: disconnect it instead, so
+    // the client reconnects (with backoff — hooks/useSocket.ts) and tries again.
     subscribeToMemberChannels(authSocket)
       .then((channelIds) => authSocket.emit('subscriptions:ready', { channelIds }))
-      .catch((err) => console.error('Failed to subscribe socket to channels:', err));
+      .catch((err) => {
+        console.error('Failed to subscribe socket to channels:', err instanceof Error ? err.message : err);
+        authSocket.disconnect(true);
+      });
   });
 
   return io;
